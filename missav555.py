@@ -239,6 +239,82 @@ class Spider(SpiderBase):
 
         return {"code": -1, "text": "", "err": last_err, "final_url": target_url}
 
+    # 卡片列表解析 (移植自 miss1：优先读取 img[data-src] 拿真实海报，兜底走 fourhoi CDN)
+    def _parse_vod_list(self, html_text):
+        vod_list = []
+        seen_urls = set()
+        if not html_text:
+            return vod_list
+
+        nav_codes_re = re.compile(
+            r'^(new|today-hot|weekly-hot|monthly-hot|chinese-subtitle|release|uncensored-leak|'
+            r'fc2|heyzo|tokyohot|1pondo|siro|luxu|gana|ara|scute|madou|vip|actresses|genres|'
+            r'makers|search|ranking|maan|caribbeancom|caribbeancompr|10musume|pacopacomama|'
+            r'gachinco|xxxav|marriedslash|naughty4610|naughty0930|twav|furuke)$',
+            re.I
+        )
+
+        # 主结构: a[href] -> (optional video) -> img[data-src][alt]
+        re_main = re.compile(
+            r'href=["\']([^"\']*/cn/([a-zA-Z0-9][a-zA-Z0-9_-]*))["\'][^>]*>\s*'
+            r'(?:<video[\s\S]*?</video>\s*)?'
+            r'<img[\s\S]*?data-src=["\']([^"\']+)["\'][\s\S]*?alt=["\']([^"\']+)["\']',
+            re.I
+        )
+        for m in re_main.finditer(html_text):
+            clean_url = (m.group(1) or "").strip()
+            code = (m.group(2) or "").lower()
+            if not code or clean_url in seen_urls or nav_codes_re.match(code):
+                continue
+            seen_urls.add(clean_url)
+
+            pic = (m.group(3) or "").strip() or ("https://fourhoi.mrstcdn.store/%s/cover-t.jpg" % code)
+            title = (m.group(4) or "").strip()
+            if not title or title.lower() == code:
+                title = code.upper()
+
+            full_vod_id = clean_url if clean_url.startswith("http") else urllib.parse.urljoin(self.baseHost, clean_url)
+            vod_list.append({
+                "vod_id": full_vod_id,
+                "vod_name": title,
+                "vod_pic": pic,
+                "vod_remarks": code.upper(),
+                "style": {"type": "rect", "ratio": 1.78}
+            })
+
+        if vod_list:
+            return vod_list
+
+        # 兜底: a[href][alt]
+        re2 = re.compile(
+            r'<a[^>]+href=["\']([^"\']*/cn/([a-zA-Z0-9][a-zA-Z0-9_-]*))["\'][^>]*alt=["\']([^"\']*)["\'][^>]*>([\s\S]*?)</a>',
+            re.I
+        )
+        for m in re2.finditer(html_text):
+            clean_url = (m.group(1) or "").strip()
+            code = (m.group(2) or "").lower()
+            if not code or clean_url in seen_urls or nav_codes_re.match(code):
+                continue
+            if re.search(r'actresses|genres|makers|vip|ranking|search', clean_url, re.I):
+                continue
+            seen_urls.add(clean_url)
+
+            title = (m.group(3) or "").strip()
+            if not title:
+                title = re.sub(r'<[^>]+>', '', m.group(4) or "").strip()
+            if not title or title.lower() == code:
+                title = code.upper()
+
+            full_vod_id = clean_url if clean_url.startswith("http") else urllib.parse.urljoin(self.baseHost, clean_url)
+            vod_list.append({
+                "vod_id": full_vod_id,
+                "vod_name": title,
+                "vod_pic": "https://fourhoi.mrstcdn.store/%s/cover-t.jpg" % code,
+                "vod_remarks": code.upper(),
+                "style": {"type": "rect", "ratio": 1.78}
+            })
+        return vod_list
+
     # 1. 首页分类矩阵
     def homeContent(self, filter):
         result = {
@@ -282,40 +358,7 @@ class Spider(SpiderBase):
         if not html_text:
             return {"page": page_int, "pagecount": 1, "limit": 0, "total": 0, "list": []}
 
-        pattern = re.compile(
-            r'<a[^>]+href=["\']([^"\']*/cn/[a-zA-Z0-9_-]+)["\'][^>]*alt=["\']([^"\']*)["\'][^>]*>([\s\S]*?)</a>',
-            re.I
-        )
-        matches = pattern.findall(html_text)
-        vod_list = []
-        seen_urls = set()
-
-        for href, alt, title_raw in matches:
-            clean_url = href.strip()
-            if clean_url in seen_urls or any(x in clean_url for x in ("actresses", "genres", "makers", "vip", "ranking")):
-                continue
-            seen_urls.add(clean_url)
-
-            title = re.sub(r'<[^>]+>', '', title_raw).strip()
-            if not title:
-                title = alt.strip()
-            if not title:
-                continue
-
-            code_m = re.search(r'/cn/([a-zA-Z0-9_-]+)', clean_url)
-            code_str = code_m.group(1).upper() if code_m else ""
-            cover_pic = "https://spic2-147.71352.men/%s/cover-n.jpg" % code_str.lower()
-
-            # 将链接转化为绝对路径
-            full_vod_id = clean_url if clean_url.startswith("http") else urllib.parse.urljoin(self.baseHost, clean_url)
-
-            vod_list.append({
-                "vod_id": full_vod_id,
-                "vod_name": title,
-                "vod_pic": cover_pic,
-                "vod_remarks": code_str,
-                "style": {"type": "rect", "ratio": 1.78}
-            })
+        vod_list = self._parse_vod_list(html_text)
 
         page_count = page_int + 1 if len(vod_list) >= 12 else page_int
         if page_count < 1:
@@ -448,38 +491,7 @@ class Spider(SpiderBase):
         if not html_text:
             return {"page": page_int, "pagecount": 1, "limit": 0, "total": 0, "list": []}
 
-        matches = re.findall(
-            r'<a[^>]+href=["\']([^"\']*/cn/[a-zA-Z0-9_-]+)["\'][^>]*alt=["\']([^"\']*)["\'][^>]*>([\s\S]*?)</a>',
-            html_text,
-            re.I
-        )
-        vod_list = []
-        seen_urls = set()
-
-        for href, alt, title_raw in matches:
-            clean_url = href.strip()
-            if clean_url in seen_urls or any(x in clean_url for x in ("actresses", "genres", "makers", "vip", "ranking")):
-                continue
-            seen_urls.add(clean_url)
-
-            title = re.sub(r'<[^>]+>', '', title_raw).strip()
-            if not title:
-                title = alt.strip()
-            if not title:
-                continue
-
-            code_m = re.search(r'/cn/([a-zA-Z0-9_-]+)', clean_url)
-            code_str = code_m.group(1).upper() if code_m else ""
-            cover_pic = "https://spic2-147.71352.men/%s/cover-n.jpg" % code_str.lower()
-            full_vod_id = clean_url if clean_url.startswith("http") else urllib.parse.urljoin(self.baseHost, clean_url)
-
-            vod_list.append({
-                "vod_id": full_vod_id,
-                "vod_name": title,
-                "vod_pic": cover_pic,
-                "vod_remarks": code_str,
-                "style": {"type": "rect", "ratio": 1.78}
-            })
+        vod_list = self._parse_vod_list(html_text)
 
         return {
             "page": page_int,
