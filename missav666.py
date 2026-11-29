@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-missav2 v5.4 精简版（单一最高画质 + 去掉关联推荐）
+missav2 v5.5 精简版（单一最高画质 + 代理播放 + 去掉关联推荐）
 ─────────────────────────────────────────────────────────────
-相对 v5.3 的改动：
-  ① 只输出「最高画质（原画）」单条线路，不再枚举多清晰度
-  ② 移除代理线 / 原线双线路逻辑
-  ③ 彻底删除关联推荐功能（方法、配置、拼接、rel$ 处理）
-  ④ 加快 detailContent：只请求正文页，不再额外抓分类页
+相对 v5.4 的改动：
+  ① detailContent 只输出 1 条「最高画质」线路
+  ② 该线路 URL 统一为「代理链接」(self.base/jmpres/<host><path>)
+  ③ playerContent 对非代理视频 URL 也统一转代理
+  ④ 关联推荐、多清晰度枚举、原线/代理双线路全部移除
 """
 import gzip
 import html as html_mod
@@ -698,7 +698,7 @@ class Spider(BaseSpider):
         self._host_only_re = HOST_ONLY_RE
 
     def getName(self):
-        return "MissAV v5.4 探测自愈 + 单一最高画质"
+        return "MissAV v5.5 探测自愈 + 单一最高画质 + 代理播放"
 
     def getDependence(self):
         return []
@@ -900,8 +900,7 @@ class Spider(BaseSpider):
         return ""
 
     # ============================================================
-    # ★ 只提取最高画质（原画）单条 URL
-    #   优先 source1280（1080P/原画）→ source（自适应）→ 备用
+    # ★ 只提取最高画质（原画）单条原始 URL
     # ============================================================
     def _extract_best_source(self, page_html):
         text = page_html or ""
@@ -938,6 +937,21 @@ class Spider(BaseSpider):
             return m.group(0)
 
         return ""
+
+    # ============================================================
+    # ★ 代理播放链接：<base>/jmpres/<host><path>
+    # ============================================================
+    def _make_proxy_url(self, url):
+        if not url or "/jmpres/" in url:
+            return url
+        try:
+            p = urlparse(url)
+            if not p.netloc:
+                return url
+            return "%s/jmpres/%s%s" % (
+                self.base.rstrip("/"), p.netloc, p.path or "/")
+        except Exception:
+            return url
 
     def _rewrite_host(self, full_url):
         if not full_url:
@@ -1142,14 +1156,15 @@ class Spider(BaseSpider):
         if m:
             remarks = fmt_duration(m.group(1))
 
-        # ===== ★ 只输出最高画质（原画）单条线路 =====
+        # ===== ★ 只输出 1 条「最高画质」线路，URL 为代理链接 =====
         best = self._extract_best_source(page_html)
         if best:
+            proxy = self._make_proxy_url(best)
             play_from = "最高画质"
-            play_url = "正片$" + best
+            play_url = "正片$" + proxy
         else:
             play_from = "官方原线"
-            play_url = "正片$" + url
+            play_url = "正片$" + self._make_proxy_url(url)
 
         vod = {"vod_id": url,
                "vod_name": title or code.upper(),
@@ -1176,11 +1191,16 @@ class Spider(BaseSpider):
 
         parse = 0
         if url and not self._video_url_re.search(url):
+            # 传入的是网页：解析出最高画质后转代理
             found = self._extract_best_source(self.http_get(url))
             if found:
-                url = found
+                url = self._make_proxy_url(found)
             else:
                 parse = 1
+        else:
+            # 已是视频 URL：统一转代理（已代理则原样）
+            if url:
+                url = self._make_proxy_url(url)
 
         headers = {
             "User-Agent": UA,
@@ -1243,7 +1263,7 @@ class Spider(BaseSpider):
             return [502, "text/plain", b"proxy error", {}]
 
     def action(self, action=None):
-        return {"msg": "MissAV v5.4 探测自愈 + 单一最高画质 运行正常"}
+        return {"msg": "MissAV v5.5 探测自愈 + 单一最高画质 + 代理播放 运行正常"}
 
 # 挂载探测补丁
 auto_install(Spider, Config)
