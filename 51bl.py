@@ -62,7 +62,7 @@ class SiteConfig:
     SEED_HOSTS = [
         "https://d36tmvlqa1tkhg.cloudfront.net/",
         "https://d2gt333ro578y4.cloudfront.net",
-        "https://actual.ttiaqryf.cc",
+        "https://d36tmvlqa1tkhg.cloudfront.net/",
         "https://adviser.ttiaqryf.cc",
         "https://basket.ttiaqryf.cc",
         "https://campus.ttiaqryf.cc",
