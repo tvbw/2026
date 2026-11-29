@@ -113,7 +113,17 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-
+      "key": "51爆料v10",
+      "name": "❤️51爆料V10自愈版｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
+    },
+    {
       "key": "香蕉9合1最终优化版",
       "name": "❤️香蕉9合1全目录【🔞】",
       "type": 3,
