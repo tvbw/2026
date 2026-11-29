@@ -35,7 +35,7 @@ except ImportError:
             return o
 
 
-HOST_DEFAULT = "https://missav.media"
+HOST_DEFAULT = "https://www.missav9.net/dm247/cn"
 FALLBACK_HOSTS = [
     "https://missav.media/cn",
 ]
