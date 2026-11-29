@@ -45,16 +45,15 @@ RETRY = 2
 # 三级直达域名（严格测试可用，顺序 = 候选回退顺序）
 # ============================================================
 DOMAINS = [
-    "https://www.missav666.cc",
-    "https://www.missav888.cc",
     "https://www.missav123.nl",
-    "https://www.thisav66.com",
     "https://www.missav09.com",
+    "https://www.thisav66.com",
+    "https://www.missav888.cc",
 ]
 PRIMARY = DOMAINS[0]
 
-PLAY_REFERER = "https://www.thisav66.com/"
-PLAY_ORIGIN = "https://www.missav09.com/"
+PLAY_REFERER = "https://www.missav123.nl"
+PLAY_ORIGIN = "https://www.missav09.com"
 
 ROUTES = {
     "chinese-subtitle": "/dm278/cn/chinese-subtitle",
@@ -244,16 +243,15 @@ class Config:
     PUB_CACHE_KEY  = "missav2_pub_v52"
 
     SEED_HOSTS = [
-        "https://www.missav666.cc",
-        "https://www.missav888.cc",
-        "https://www.missav123.nl",
-        "https://www.thisav66.com",
-        "https://www.missav09.com",
+    "https://www.missav123.nl",
+    "https://www.missav09.com",
+    "https://www.thisav66.com",
+    "https://www.missav888.cc",
     ]
     PUBLISH_URLS = [
         "https://x99dh.cc",
-        "https://99dh.art",
         "https://99dh.net",
+        "https://99dh.art",
     ]
     SECONDARY_PUBLISH_URLS = []
     FALLBACK_HOST = PRIMARY
