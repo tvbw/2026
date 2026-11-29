@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 miss.py
-v3分层自愈 + 播放页关联推荐优化版
-改动：关联推荐平铺在播放线路内，无需点击子线路；同目录提取，支持随机/顺序最多20条
+v4 修复版：关联推荐平铺 + 播放缓冲优化 + 双线路兜底
+修复：from/url 数量不匹配、baseHost 写死、视频 URL 误判、Referer 错误、超时拖慢详情页
 """
 import sys
 import os
@@ -141,8 +141,7 @@ class Config:
         return False
 
 # ==================================================================
-# PublishResolver【适配MissAV导航站base64加密html，重写_extract_candidates】
-# 网络fetcher适配器使用Spider._fetch，不新建requests
+# PublishResolver（同原版，仅 fetcher 适配器支持 timeout 透传）
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -156,6 +155,7 @@ class PublishResolver:
         r'(?:window\.|document\.|top\.)?location\.(?:replace|assign)\s*\(\s*["\']([^"\']+)["\']',
         re.I,
     )
+
     def __init__(self, cfg, fetcher, cache_get=None, cache_set=None, logger=None):
         self.cfg = cfg
         self.fetch = fetcher
@@ -201,7 +201,7 @@ class PublishResolver:
             return None
         class FakeResp:
             status_code = 200
-            text = res.get("text","")
+            text = res.get("text", "")
             url = res.get("final_url", url)
         return FakeResp()
 
@@ -228,11 +228,11 @@ class PublishResolver:
     def _looks_like_publish(self, html):
         if not html:
             return False
-        markers = ('发布页', '最新地址', '永久地址', 'x99dh','99dh')
+        markers = ('发布页', '最新地址', '永久地址', 'x99dh', '99dh')
         return any(m in html for m in markers)
 
     def _extract_candidates(self, html, base_url=""):
-        """MissAV定制：导航页面提取候选域名，扫描base64密文块，解析json获取镜像站，不再解析a标签"""
+        """MissAV定制：扫描base64密文块，解析json获取镜像站"""
         hosts, seen = [], set()
         b64_blocks = re.findall(r'["\']([A-Za-z0-9+/=]{100,})["\']', html)
         for b in b64_blocks:
@@ -345,7 +345,7 @@ class PublishResolver:
         try:
             futs = {ex.submit(self._probe_one, h): h for h in hosts}
             try:
-                for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT +4):
+                for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT + 4):
                     try:
                         hit = f.result()
                     except Exception:
@@ -460,7 +460,7 @@ class PublishResolver:
         return ""
 
 # ==================================================================
-# auto_install 零侵入挂载（适配miss.py，注入baseHost，而不是host）
+# auto_install（fetcher_wrapper 支持 timeout 透传）
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
     cfg = cfg or Config
@@ -470,9 +470,9 @@ def auto_install(SpiderCls, cfg=None):
     original_init = getattr(SpiderCls, "init", None)
 
     def _resolve_host(self):
-        """传入spider实例，fetcher直接绑定self._fetch"""
+        """传入spider实例，fetcher直接绑定self._fetch，透传探测超时"""
         def fetcher_wrapper(url):
-            return self._fetch(url, check_host=False)
+            return self._fetch(url, check_host=False, timeout=cfg.PROBE_TIMEOUT)
         resolver = PublishResolver(
             cfg, fetcher_wrapper,
             cache_get=getattr(self, "getCache", None),
@@ -481,7 +481,6 @@ def auto_install(SpiderCls, cfg=None):
         return resolver.resolve()
 
     def _inject(self, host):
-        # miss.py使用 self.baseHost，不是self.host
         self.baseHost = host
         LOG.info(f"【探测注入baseHost】{self.baseHost}")
 
@@ -553,10 +552,11 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# Spider类：业务代码，关联推荐优化
+# Spider类：业务代码
 # ==================================================================
 class Spider(SpiderBase):
     CONFIG = Config
+
     def __init__(self):
         super(Spider, self).__init__()
         self.defaultHost = "https://www.missav666.cc"
@@ -574,6 +574,18 @@ class Spider(SpiderBase):
             urllib.request.HTTPCookieProcessor(self.cj),
             urllib.request.HTTPSHandler(context=self.ctx)
         )
+        # 复用的 packer 正则（避免重复编译）
+        self._packer_re = re.compile(
+            r"}\s*\(\s*['\"]([\s\S]*?)['\"]\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*['\"]([^'\"]+)['\"]"
+            r"\.split\(['\"]\|['\"]\)"
+        )
+        self._video_url_re = re.compile(
+            r'\.(m3u8|mp4|flv|mkv|avi|ts|mpd)(\?|#|$)', re.I
+        )
+        self._proxy_host_re = re.compile(
+            r'https?://(([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,}(?::\d+)?)/'
+        )
+        self._jmpres_re = re.compile(r'https?://[^/]+/jmpres/')
 
     def init(self, extend=""):
         if isinstance(extend, dict):
@@ -586,7 +598,7 @@ class Spider(SpiderBase):
         return True
 
     def getName(self):
-        return "蝴蝶·MissAV自愈生产蜘蛛"
+        return "蝴蝶·MissAV自愈生产蜘蛛 v4"
 
     def isVideoFormat(self, url):
         low = (url or "").lower()
@@ -595,48 +607,10 @@ class Spider(SpiderBase):
     def manualVideoCheck(self):
         return False
 
-    def _get_related_videos(self, detail_url, limit=20, shuffle=False):
-        """
-        【优化】只取本片**父分类目录**页面；父目录解析失败兜底最近更新
-        :param detail_url: 当前影片完整详情url
-        :param limit: 最大返回条数
-        :param shuffle: True随机打乱，False页面原始顺序
-        :return: list[dict]
-        """
-        res_list = []
-        try:
-            parse_o = urlparse(detail_url)
-            path_parts = [p for p in parse_o.path.strip("/").split("/") if p]
-            # url示例 /dm247/cn/abc123 → path_parts = ["dm247","cn","abc123"]
-            if len(path_parts)>=3:
-                cat_path = "/" + "/".join(path_parts[:-1]) + "/"
-            else:
-                # 解析失败兜底【最近更新】
-                cat_path = "/dm539/cn/new/"
-
-            req_url = self.baseHost + cat_path
-            resp = self._fetch(req_url)
-            html = resp.get("text","")
-            vod_items = self._parse_vod_list(html)
-            for item in vod_items:
-                item_vid = item.get("vod_id","")
-                if item_vid == detail_url:
-                    continue
-                res_list.append({
-                    "name": item.get("vod_name",""),
-                    "url": item.get("vod_id",""),
-                    "pic": item.get("vod_pic",""),
-                    "remark": item.get("vod_remarks",""),
-                })
-                if len(res_list) >= limit:
-                    break
-            if shuffle:
-                random.shuffle(res_list)
-        except Exception as e:
-            LOG.debug("关联推荐获取异常 %s", e)
-        return res_list
-
-    def _fetch(self, target_url, referer="", check_host=True):
+    # --------------------------------------------------------------
+    # 网络请求（增加 timeout 参数，错误重试不拖慢详情页）
+    # --------------------------------------------------------------
+    def _fetch(self, target_url, referer="", check_host=True, timeout=12):
         if not target_url:
             return {"code": 0, "text": "", "err": "", "final_url": ""}
         if target_url.startswith("//"):
@@ -655,7 +629,7 @@ class Spider(SpiderBase):
         for attempt in range(2):
             try:
                 req = urllib.request.Request(target_url, headers=headers)
-                with self.opener.open(req, timeout=12) as resp:
+                with self.opener.open(req, timeout=timeout) as resp:
                     code = resp.getcode()
                     final_url = resp.geturl()
                     raw = resp.read()
@@ -693,6 +667,78 @@ class Spider(SpiderBase):
                 return {"code": -1, "text": "", "err": str(e), "final_url": target_url}
         return {"code": -1, "text": "", "err": last_err, "final_url": target_url}
 
+    # --------------------------------------------------------------
+    # 代理 URL 构造（实例方法，动态绑定当前 baseHost）
+    # --------------------------------------------------------------
+    def _make_proxy_url(self, url):
+        if not url:
+            return url
+        return self._proxy_host_re.sub(
+            lambda m: f"{self.baseHost}/jmpres/{m.group(1)}/", url
+        )
+
+    def _extract_source_url(self, html_text):
+        """从详情页中解出最高优先级直链（用于相关推荐直连播放）"""
+        if not html_text:
+            return ""
+        packer_m = self._packer_re.search(html_text)
+        if not packer_m:
+            return ""
+        try:
+            p = packer_m.group(1)
+            a = int(packer_m.group(2))
+            c = int(packer_m.group(3))
+            k = packer_m.group(4).split("|")
+            unpacked = unpack_packer(p, a, c, k)
+            for pat in (r"source1280\s*=\s*['\"]([^'\"]+)['\"]",
+                        r"source842\s*=\s*['\"]([^'\"]+)['\"]",
+                        r"source\s*=\s*['\"]([^'\"]+)['\"]"):
+                m = re.search(pat, unpacked)
+                if m:
+                    return m.group(1)
+        except Exception:
+            pass
+        return ""
+
+    # --------------------------------------------------------------
+    # 关联推荐：同目录提取，短超时，避免阻塞详情页
+    # --------------------------------------------------------------
+    def _get_related_videos(self, detail_url, limit=20, shuffle=False):
+        res_list = []
+        try:
+            parse_o = urlparse(detail_url)
+            path_parts = [p for p in parse_o.path.strip("/").split("/") if p]
+            if len(path_parts) >= 3:
+                cat_path = "/" + "/".join(path_parts[:-1]) + "/"
+            else:
+                cat_path = "/dm539/cn/new/"
+
+            req_url = self.baseHost + cat_path
+            resp = self._fetch(req_url, timeout=8)   # 短超时，失败不影响正片
+            html = resp.get("text", "")
+            vod_items = self._parse_vod_list(html)
+            cur = detail_url.rstrip("/")
+            for item in vod_items:
+                item_vid = (item.get("vod_id", "") or "").rstrip("/")
+                if not item_vid or item_vid == cur:
+                    continue
+                res_list.append({
+                    "name": item.get("vod_name", ""),
+                    "url": item.get("vod_id", ""),
+                    "pic": item.get("vod_pic", ""),
+                    "remark": item.get("vod_remarks", ""),
+                })
+                if len(res_list) >= limit:
+                    break
+            if shuffle:
+                random.shuffle(res_list)
+        except Exception as e:
+            LOG.debug("关联推荐获取异常 %s", e)
+        return res_list
+
+    # --------------------------------------------------------------
+    # 列表解析（沿用原版）
+    # --------------------------------------------------------------
     def _parse_vod_list(self, html_text):
         vod_list = []
         seen_urls = set()
@@ -758,16 +804,14 @@ class Spider(SpiderBase):
             })
         return vod_list
 
+    # --------------------------------------------------------------
+    # 首页 / 分类 / 搜索（沿用原版）
+    # --------------------------------------------------------------
     def homeContent(self, filter):
         result = {
             "class": [
                 {"type_name": "✨新作上市", "type_id": "/dm635/cn/release"},
-                {"type_name": "👑HEYZO", "type_id": "/dm2208642/cn/heyzo"},
-                {"type_name": "♨️东京热", "type_id": "/dm42/cn/tokyohot"},
-                {"type_name": "🔞一本道", "type_id": "/dm5199603/cn/1pondo"},
-                {"type_name": "💎FC2", "type_id": "/dm597/cn/fc2"},
-                {"type_name": "🔓无码流出", "type_id": "/dm817/cn/uncensored-leak"},
-                {"type_name": "🔥最近更新", "type_id": "/dm539/cn/new"},                
+                {"type_name": "🔥最近更新", "type_id": "/dm539/cn/new"},
                 {"type_name": "⭐今日热门", "type_id": "/dm301/cn/today-hot"},
                 {"type_name": "📊本週热门", "type_id": "/dm170/cn/weekly-hot"},
                 {"type_name": "🏆本月热门", "type_id": "/dm273/cn/monthly-hot"},
@@ -808,6 +852,9 @@ class Spider(SpiderBase):
             "list": vod_list
         }
 
+    # --------------------------------------------------------------
+    # 详情页：修复 from/url 数量不匹配 + 双线路兜底
+    # --------------------------------------------------------------
     def detailContent(self, ids):
         raw_id = ids[0] if isinstance(ids, (list, tuple)) else str(ids)
         target_url = str(raw_id).strip()
@@ -817,58 +864,66 @@ class Spider(SpiderBase):
         html_text = res.get("text", "")
         if not html_text:
             return {"list": []}
+
         title_m = re.search(r'<title>(.*?)</title>', html_text, re.I)
         raw_title = title_m.group(1).strip() if title_m else "精彩视频"
         vod_name = raw_title.split(" - ")[0].strip()
-        poster_m = re.search(r'<meta\s+property=["\']og:image["\']\s+content=["\']([^"\']+)["\']', html_text, re.I)
+        poster_m = re.search(
+            r'<meta\s+property=["\']og:image["\']\s+content=["\']([^"\']+)["\']',
+            html_text, re.I)
         vod_pic = poster_m.group(1).strip() if poster_m else ""
-        packer_m = re.search(r"}\s*\(\s*['\"]([\s\S]*?)['\"]\s*,\s*(\d+)\s*,\s*(\d+)\s*,\s*['\"]([^'\"]+)['\"]\.split\(['\"]\|['\"]\)", html_text)
-        from_list = []
-        url_list = []
+
+        packer_m = self._packer_re.search(html_text)
+        from_list, url_list = [], []
+
         if packer_m:
             p = packer_m.group(1)
             a = int(packer_m.group(2))
             c = int(packer_m.group(3))
             k = packer_m.group(4).split("|")
-            unpacked_code = unpack_packer(p, a, c, k)
-            source_1080 = re.search(r"source1280\s*=\s*['\"]([^'\"]+)['\"]", unpacked_code)
-            source_720 = re.search(r"source842\s*=\s*['\"]([^'\"]+)['\"]", unpacked_code)
-            source_auto = re.search(r"source\s*=\s*['\"]([^'\"]+)['\"]", unpacked_code)
-            proxy_prefix = "%s/jmpres/\\1/" % self.baseHost
-            if source_1080:
-                u = source_1080.group(1)
-                proxy_u = re.sub(r'https?://(([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})/', proxy_prefix, u)
-                from_list.append("1080P超清")
-                url_list.append("正片$%s" % proxy_u)
-            if source_720:
-                u = source_720.group(1)
-                proxy_u = re.sub(r'https?://(([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})/', proxy_prefix, u)
-                from_list.append("720P高清")
-                url_list.append("正片$%s" % proxy_u)
-            if source_auto:
-                u = source_auto.group(1)
-                proxy_u = re.sub(r'https?://(([a-zA-Z0-9-]+\.)+[a-zA-Z]{2,})/', proxy_prefix, u)
-                from_list.append("自适应线路")
-                url_list.append("正片$%s" % proxy_u)
+            unpacked = unpack_packer(p, a, c, k)
+
+            src_1080 = re.search(r"source1280\s*=\s*['\"]([^'\"]+)['\"]", unpacked)
+            src_720  = re.search(r"source842\s*=\s*['\"]([^'\"]+)['\"]", unpacked)
+            src_auto = re.search(r"source\s*=\s*['\"]([^'\"]+)['\"]", unpacked)
+
+            # 每个清晰度提供「原线」+「代理」双线路，原线兜底缓冲超时
+            if src_1080:
+                u = src_1080.group(1)
+                from_list.append("1080P原线"); url_list.append(f"正片${u}")
+                from_list.append("1080P代理"); url_list.append(f"正片${self._make_proxy_url(u)}")
+            if src_720:
+                u = src_720.group(1)
+                from_list.append("720P原线"); url_list.append(f"正片${u}")
+                from_list.append("720P代理"); url_list.append(f"正片${self._make_proxy_url(u)}")
+            if src_auto:
+                u = src_auto.group(1)
+                from_list.append("自适应原线"); url_list.append(f"正片${u}")
+                from_list.append("自适应代理"); url_list.append(f"正片${self._make_proxy_url(u)}")
+
         if not from_list:
             from_list.append("官方原线")
-            url_list.append("正片$%s" % target_url)
+            url_list.append(f"正片${target_url}")
 
-        # ============【优化：同目录关联推荐，平铺在播放点后面，不新增父线路】============
+        # ========== 关联推荐：用 # 拼进每条已存在线路内（不新增线路） ==========
         related_items = self._get_related_videos(
             target_url,
             limit=self.CONFIG.RELATED_MAX_COUNT,
             shuffle=self.CONFIG.SHUFFLE_RELATED
         )
-        # 不新增$$$分割的新线路，直接追加到当前url_list末尾；from_list复用已有线路名称，条目用rel$标记跳转详情
-        for idx, ri in enumerate(related_items):
-            label = f"【相关{idx+1:02d}】{ri.get('remark','')} {ri.get('name','')}"
-            # 直接追加到url_list，和正片放在同一个线路下，上层UI直接全部展示，不需要点进子线路
-            url_list.append(f"{label}$rel${ri.get('url','')}")
-        # =================================================================================
+        if related_items:
+            rel_episodes = "#".join([
+                f"【相关{i+1:02d}】{ri.get('remark','')} {ri.get('name','')}$rel${ri.get('url','')}"
+                for i, ri in enumerate(related_items)
+            ])
+            for i in range(len(url_list)):
+                if url_list[i]:
+                    url_list[i] = url_list[i] + "#" + rel_episodes
+                else:
+                    url_list[i] = rel_episodes
 
         play_from = "$$$".join(from_list)
-        play_url = "$$$".join(url_list)
+        play_url  = "$$$".join(url_list)
 
         intro_desc = (
             "【🦋 官方交流群: %s】\n"
@@ -878,6 +933,7 @@ class Spider(SpiderBase):
             "同目录关联条目：%d条"
         ) % (self.tgGroup, self.baseHost, vod_name, len(related_items))
         escaped_desc = intro_desc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
+
         return {
             "list": [{
                 "vod_id": target_url,
@@ -892,25 +948,61 @@ class Spider(SpiderBase):
             }]
         }
 
+    # --------------------------------------------------------------
+    # 播放：动态修正 baseHost / 正则识别视频 / Referer 智能设置
+    # --------------------------------------------------------------
     def playerContent(self, flag, id, vipFlags):
         play_url = str(id).strip()
         headers = {
             "User-Agent": self._ua,
             "Referer": self.baseHost + "/",
-            "Accept": "*/*"
+            "Accept": "*/*",
+            "Accept-Language": "zh-CN,zh;q=0.9,en;q=0.8",
         }
-        # 识别rel$标记，跳转至详情页
+
+        # 相关推荐：先尝试直接提取直链播放，失败再 parse=1 交给上层壳嗅探
         if play_url.startswith("rel$"):
-            real_detail_url = play_url[4:]
+            detail_url = play_url[4:]
+            try:
+                res = self._fetch(detail_url, timeout=10)
+                html_text = res.get("text", "")
+                direct = self._extract_source_url(html_text)
+                if direct:
+                    # 动态修正代理域名（host 自愈后旧 jmpres 前缀不再可用）
+                    if "/jmpres/" in direct:
+                        direct = self._jmpres_re.sub(
+                            f"{self.baseHost}/jmpres/", direct, count=1
+                        )
+                    return {
+                        "parse": 0, "jx": 0,
+                        "url": direct,
+                        "header": headers
+                    }
+            except Exception:
+                pass
             return {
-                "parse":1,
-                "jx":0,
-                "url": real_detail_url,
+                "parse": 1, "jx": 0,
+                "url": detail_url,
                 "header": headers
             }
-        is_page = not play_url.endswith(".m3u8") and not play_url.endswith(".mp4")
+
+        # 动态修正 baseHost：host 自愈后旧播放 URL 也不会挂
+        if "/jmpres/" in play_url:
+            play_url = self._jmpres_re.sub(
+                f"{self.baseHost}/jmpres/", play_url, count=1
+            )
+
+        # 视频 URL 识别（容忍 ?query / #fragment）
+        is_video = bool(self._video_url_re.search(play_url))
+
+        # 原线视频：Referer 用源站 host，避免被 CDN 防盗链拒绝
+        if is_video and "/jmpres/" not in play_url:
+            m = re.match(r'(https?://[^/]+)/', play_url)
+            if m:
+                headers["Referer"] = m.group(1) + "/"
+
         return {
-            "parse": 1 if is_page else 0,
+            "parse": 0 if is_video else 1,
             "jx": 0,
             "url": play_url,
             "header": headers
@@ -919,7 +1011,6 @@ class Spider(SpiderBase):
     def searchContent(self, key, quick, pg="1"):
         page_int = int(pg) if str(pg).isdigit() else 1
         encoded_key = urllib.parse.quote(key)
-
         if page_int > 1:
             search_url = "%s/cn/search/%s?page=%d" % (self.baseHost, encoded_key, page_int)
         else:
@@ -938,7 +1029,7 @@ class Spider(SpiderBase):
         }
 
     def action(self, action):
-        return {"msg": "MissAV自愈生产蜘蛛运行正常"}
+        return {"msg": "MissAV自愈生产蜘蛛 v4 运行正常"}
 
     def liveContent(self):
         return ""
