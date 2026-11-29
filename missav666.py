@@ -19,7 +19,6 @@ TIMEOUT = 25
 RETRY = 3
 
 DOMAINS = [
-    "https://www.thisav66.com/dm247/cn",
     "https://www.missav123.nl",
     "https://www.thisav.my",
     "https://www.thisav33.net/dm247/cn",
