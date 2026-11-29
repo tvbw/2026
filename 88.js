@@ -25,6 +25,38 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
+      "key": "missav1",
+      "name": "5❤️missav1【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/hoyittvggfh45/moytv/8c600da213424f10b9d1f584ddb380862042233d/assets/py_spiders/missav.py#L22"    },
+    {
+      "key": "missav2",
+      "name": "5❤️missav2【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/wliqi495-create/tvbox/8294f4be12c293837c17ae7f54176ae7c1736c9f/py/missavcn.py#L57"   
+ },
+    {
+      "key": "missav3",
+      "name": "5❤️missav3【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/wliqi495-create/tvbox/8294f4be12c293837c17ae7f54176ae7c1736c9f/py/missavcn.py#L57"   
+ },
+    {
       "key": "香蕉4区test",
       "name": "🔞️香蕉4区test【🔞】",
       "type": 3,
@@ -113,17 +145,7 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "51爆料v10",
-      "name": "❤️51爆料V10自愈版｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
-    },
-    {
+
       "key": "香蕉9合1最终优化版",
       "name": "❤️香蕉9合1全目录【🔞】",
       "type": 3,
@@ -259,17 +281,6 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51cg2.py"
     },
     {
-      "key": "51爆料v9",
-      "name": "❤️51爆料V9自愈版｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51bl.py"
-    },
-    {
       "key": "51大赛V9自愈版",
       "name": "❤️51大赛V9自愈版｜🔞",
       "type": 3,
@@ -281,6 +292,29 @@
       "api": "https://raw.githubusercontent.com/tvbw/2026/main/51ds1.py"
     },
     {
+      "key": "51爆料v9",
+      "name": "❤️51爆料V9自愈版｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51bl.py"
+    },
+    {
+      "key": "51爆料v10",
+      "name": "❤️51爆料V10自愈版｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
+    },
+    {
+
       "key": "香蕉1区",
       "name": "5❤️香蕉1区【🔞】",
       "type": 3,
@@ -532,18 +566,7 @@
       "api": "https://gh-proxy.com/https://github.com/ge6bu6/1/blob/main/py/绯色天际.py"
     },
     {
-      "key": "missav666",
-      "name": "5❤️missav666【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py",
-      "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"
-    },
-    {
+
       "key": "py_missav免翻全分类版",
       "name": "5❤️missav免翻【🔞】",
       "type": 3,
