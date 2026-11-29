@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-missav2 v5.3 增强版（播放优化 + 代理优先）
+missav2 v5.4 精简版（单一最高画质 + 去掉关联推荐）
 ─────────────────────────────────────────────────────────────
-相对 v5.2 的改动仅 2 处：
-  ① Config 新增 PREFER_PROXY = True（代理线优先，默认选中代理）
-  ② detailContent 线路排序改为「代理在前，原线在后」
+相对 v5.3 的改动：
+  ① 只输出「最高画质（原画）」单条线路，不再枚举多清晰度
+  ② 移除代理线 / 原线双线路逻辑
+  ③ 彻底删除关联推荐功能（方法、配置、拼接、rel$ 处理）
+  ④ 加快 detailContent：只请求正文页，不再额外抓分类页
 """
 import gzip
 import html as html_mod
@@ -43,16 +45,16 @@ RETRY = 2
 # 三级直达域名（严格测试可用，顺序 = 候选回退顺序）
 # ============================================================
 DOMAINS = [
-    "https://www.missav666.cc",
-    "https://www.missav888.cc",
     "https://www.missav123.nl",
     "https://www.thisav66.com",
     "https://www.missav09.com",
+    "https://www.missav666.cc",
+    "https://www.missav888.cc",
 ]
 PRIMARY = DOMAINS[0]
 
-PLAY_REFERER = "https://www.thisav66.com/"
-PLAY_ORIGIN = "https://www.missav09.com/"
+PLAY_REFERER = "https://www.missav123.nl"
+PLAY_ORIGIN = "https://www.missav123.nl"
 
 ROUTES = {
     "chinese-subtitle": "/dm278/cn/chinese-subtitle",
@@ -220,15 +222,15 @@ class Config:
     SITE_KEYWORDS = ["MissAV"]
     PLAY_FROM     = "MissAV"
     SITE_MARKERS  = ("/dm247/cn", "missav", "data-src", "og:image")
-    HOST_CACHE_KEY = "missav2_host_v53"
-    PUB_CACHE_KEY  = "missav2_pub_v53"
+    HOST_CACHE_KEY = "missav2_host_v54"
+    PUB_CACHE_KEY  = "missav2_pub_v54"
 
     SEED_HOSTS = [
-        "https://www.missav666.cc",
-        "https://www.missav888.cc",
         "https://www.missav123.nl",
         "https://www.thisav66.com",
         "https://www.missav09.com",
+        "https://www.missav666.cc",
+        "https://www.missav888.cc",
     ]
     PUBLISH_URLS = [
         "https://x99dh.cc",
@@ -244,12 +246,6 @@ class Config:
     PROBE_MIN_HTML  = 1200
     PROBE_PATHS     = ("/dm539/cn/new", "/dm247/cn")
     MAX_JUMP        = 3
-
-    RELATED_MAX_COUNT = 20
-    SHUFFLE_RELATED   = True
-
-    # ★ 新增：True=代理线排前面（默认选中代理），False=原线排前面
-    PREFER_PROXY      = True
 
     DOMAIN_BLACKLIST = (
         'google', 'gstatic', 'bing.com', 'baidu.com', 'so.com', 'sogou.com',
@@ -592,7 +588,7 @@ class PublishResolver:
         return ""
 
 # ==================================================================
-# auto_install（与 v5.2 一致）
+# auto_install
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
     cfg = cfg or Config
@@ -702,7 +698,7 @@ class Spider(BaseSpider):
         self._host_only_re = HOST_ONLY_RE
 
     def getName(self):
-        return "MissAV v5.3 探测自愈 + 关联推荐 + 代理优先"
+        return "MissAV v5.4 探测自愈 + 单一最高画质"
 
     def getDependence(self):
         return []
@@ -903,8 +899,11 @@ class Spider(BaseSpider):
             return uuids[0]
         return ""
 
-    def _extract_all_sources(self, page_html):
-        sources = []
+    # ============================================================
+    # ★ 只提取最高画质（原画）单条 URL
+    #   优先 source1280（1080P/原画）→ source（自适应）→ 备用
+    # ============================================================
+    def _extract_best_source(self, page_html):
         text = page_html or ""
 
         pack = re.search(
@@ -912,57 +911,32 @@ class Spider(BaseSpider):
             text, re.I | re.S)
         if pack:
             unpacked = self._unpack(pack.group(1)).replace("\\/", "/")
-            seen = set()
-            for label, pat in [
-                ("1080P", r"source1280\s*=\s*['\"]([^'\"]+)['\"]"),
-                ("720P",  r"source842\s*=\s*['\"]([^'\"]+)['\"]"),
-                ("自适应", r"source\s*=\s*['\"]([^'\"]+)['\"]"),
-            ]:
+            for pat in (
+                r"source1280\s*=\s*['\"]([^'\"]+)['\"]",
+                r"source\s*=\s*['\"]([^'\"]+)['\"]",
+            ):
                 m = re.search(pat, unpacked)
                 if m:
                     u = m.group(1).strip()
-                    if u and u not in seen:
-                        seen.add(u)
-                        sources.append((label, u))
+                    if u:
+                        return u
 
-        if not sources:
-            m = re.search(r"'m3u8(.*?)video", text, re.S)
-            if m:
-                parts = m.group(1).split("|")[::-1]
-                if len(parts) >= 9 and parts[2] and parts[3]:
-                    u = "%s://%s.%s/%s-%s-%s-%s-%s/playlist.m3u8" % (
-                        parts[1], parts[2], parts[3], parts[4], parts[5],
-                        parts[6], parts[7], parts[8])
-                    sources.append(("主线路", u))
+        m = re.search(r"'m3u8(.*?)video", text, re.S)
+        if m:
+            parts = m.group(1).split("|")[::-1]
+            if len(parts) >= 9 and parts[2] and parts[3]:
+                return "%s://%s.%s/%s-%s-%s-%s-%s/playlist.m3u8" % (
+                    parts[1], parts[2], parts[3], parts[4], parts[5],
+                    parts[6], parts[7], parts[8])
 
-        if not sources:
-            uuid = self._extract_surrit_uuid(text)
-            if uuid:
-                sources.append(("主线路", "https://surrit.com/%s/playlist.m3u8" % uuid))
+        uuid = self._extract_surrit_uuid(text)
+        if uuid:
+            return "https://surrit.com/%s/playlist.m3u8" % uuid
 
-        if not sources:
-            m = re.search(r"https?://[^\s\"']+\.m3u8[^\s\"']*", text)
-            if m:
-                sources.append(("主线路", m.group(0)))
+        m = re.search(r"https?://[^\s\"']+\.m3u8[^\s\"']*", text)
+        if m:
+            return m.group(0)
 
-        return sources
-
-    def _make_proxy_url(self, url):
-        if not url or "/jmpres/" in url:
-            return url
-        try:
-            p = urlparse(url)
-            if not p.netloc:
-                return url
-            return "%s/jmpres/%s%s" % (
-                self.base.rstrip("/"), p.netloc, p.path or "/")
-        except Exception:
-            return url
-
-    def extract_m3u8(self, page_html):
-        sources = self._extract_all_sources(page_html)
-        if sources:
-            return sources[0][1]
         return ""
 
     def _rewrite_host(self, full_url):
@@ -1053,37 +1027,6 @@ class Spider(BaseSpider):
                         "vod_remarks": remarks,
                         "vod_tag": "folder"})
         return out
-
-    def _get_related_videos(self, detail_url, limit=20, shuffle=False):
-        res_list = []
-        try:
-            parse_o = urlparse(detail_url)
-            path_parts = [p for p in parse_o.path.strip("/").split("/") if p]
-            if len(path_parts) >= 3:
-                cat_path = "/" + "/".join(path_parts[:-1]) + "/"
-            else:
-                cat_path = ROUTES["new"]
-            req_url = self.base + cat_path
-            html_text = self.http_get(req_url)
-            vod_items = self.parse_list(html_text)
-            cur = detail_url.rstrip("/")
-            for item in vod_items:
-                item_vid = (item.get("vod_id", "") or "").rstrip("/")
-                if not item_vid or item_vid == cur:
-                    continue
-                res_list.append({
-                    "name": item.get("vod_name", ""),
-                    "url": item.get("vod_id", ""),
-                    "pic": item.get("vod_pic", ""),
-                    "remark": item.get("vod_remarks", ""),
-                })
-                if len(res_list) >= limit:
-                    break
-            if shuffle:
-                random.shuffle(res_list)
-        except Exception as e:
-            LOG.debug("关联推荐获取异常 %s", e)
-        return res_list
 
     def homeContent(self, filter=""):
         if self._home_cache and self._home_cache_base == self.base:
@@ -1199,48 +1142,14 @@ class Spider(BaseSpider):
         if m:
             remarks = fmt_duration(m.group(1))
 
-        # ===== 多清晰度源 + 双线路（代理优先，默认选中代理）=====
-        sources = self._extract_all_sources(page_html)
-        from_list, url_list = [], []
-
-        if sources:
-            proxy_list = []    # 代理线路
-            origin_list = []   # 原线
-            for label, src_url in sources:
-                proxy_url = self._make_proxy_url(src_url)
-                if proxy_url and proxy_url != src_url:
-                    proxy_list.append((label + "代理", proxy_url))
-                origin_list.append((label + "原线", src_url))
-            # ★ PREFER_PROXY 决定顺序
-            # True  → 代理在前（默认线路=主线路代理）★ 用户需求
-            # False → 原线在前（默认线路=主线路原线）
-            if self.CONFIG.PREFER_PROXY:
-                ordered = proxy_list + origin_list
-            else:
-                ordered = origin_list + proxy_list
-            for lbl, u in ordered:
-                from_list.append(lbl)
-                url_list.append("正片$" + u)
+        # ===== ★ 只输出最高画质（原画）单条线路 =====
+        best = self._extract_best_source(page_html)
+        if best:
+            play_from = "最高画质"
+            play_url = "正片$" + best
         else:
-            from_list.append("官方原线")
-            url_list.append("正片$" + url)
-
-        # 关联推荐拼到每条线路末尾
-        related_items = self._get_related_videos(
-            url,
-            limit=self.CONFIG.RELATED_MAX_COUNT,
-            shuffle=self.CONFIG.SHUFFLE_RELATED
-        )
-        if related_items:
-            rel_episodes = "#".join([
-                f"【相关{i+1:02d}】{ri.get('remark','')} {ri.get('name','')}$rel${ri.get('url','')}"
-                for i, ri in enumerate(related_items)
-            ])
-            for i in range(len(url_list)):
-                url_list[i] = url_list[i] + "#" + rel_episodes
-
-        play_from = "$$$".join(from_list)
-        play_url = "$$$".join(url_list)
+            play_from = "官方原线"
+            play_url = "正片$" + url
 
         vod = {"vod_id": url,
                "vod_name": title or code.upper(),
@@ -1265,12 +1174,9 @@ class Spider(BaseSpider):
     def playerContent(self, flag, id, vipFlags):
         url = str(id or "").strip()
 
-        if url.startswith("rel$"):
-            url = url[4:]
-
         parse = 0
         if url and not self._video_url_re.search(url):
-            found = self.extract_m3u8(self.http_get(url))
+            found = self._extract_best_source(self.http_get(url))
             if found:
                 url = found
             else:
@@ -1337,7 +1243,7 @@ class Spider(BaseSpider):
             return [502, "text/plain", b"proxy error", {}]
 
     def action(self, action=None):
-        return {"msg": "MissAV v5.3 探测自愈 + 关联推荐 + 代理优先 运行正常"}
+        return {"msg": "MissAV v5.4 探测自愈 + 单一最高画质 运行正常"}
 
 # 挂载探测补丁
 auto_install(Spider, Config)
