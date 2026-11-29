@@ -19,14 +19,15 @@ TIMEOUT = 25
 RETRY = 3
 
 DOMAINS = [
+    "https://www.thisav66.com/dm247/cn",
     "https://www.missav123.nl",
     "https://www.thisav.my",
-    "https://missav.ws",
+    "https://www.thisav33.net/dm247/cn",
 ]
 PRIMARY = DOMAINS[0]
 
-PLAY_REFERER = "https://missav.ws/"
-PLAY_ORIGIN = "https://missav.ws"
+PLAY_REFERER = "https://www.thisav66.com/"
+PLAY_ORIGIN = "https://www.missav09.com/"
 
 ROUTES = {
     "chinese-subtitle": "/dm278/cn/chinese-subtitle",
