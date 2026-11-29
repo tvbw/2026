@@ -114,18 +114,7 @@ CATS = [
     {"type_id": "heyzo", "type_name": "HEYZO"},
     {"type_id": "tokyohot", "type_name": "东京热"},
     {"type_id": "1pondo", "type_name": "一本道"},
-    {"type_id": "caribbeancom", "type_name": "Caribbeancom"},
-    {"type_id": "caribbeancompr", "type_name": "Caribbeancompr"},
-    {"type_id": "10musume", "type_name": "10musume"},
-    {"type_id": "pacopacomama", "type_name": "pacopacomama"},
-    {"type_id": "gachinco", "type_name": "Gachinco"},
-    {"type_id": "xxxav", "type_name": "XXX-AV"},
-    {"type_id": "marriedslash", "type_name": "人妻斩"},
-    {"type_id": "naughty4610", "type_name": "顽皮4610"},
-    {"type_id": "naughty0930", "type_name": "顽皮0930"},
     {"type_id": "madou", "type_name": "麻豆传媒"},
-    {"type_id": "twav", "type_name": "TWAV"},
-    {"type_id": "furuke", "type_name": "Furuke"},
 ]
 
 INDEX_TIDS = {"actresses", "actresses/ranking", "genres", "makers"}
