@@ -25,27 +25,20 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
-      "key": "missav555",
-      "name": "5❤️missav555【🔞】",
+      "key": "香蕉1区test",
+      "name": "🔞️香蕉1区test【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18Y/main/wyykFL/py/[%E7%91%9F]618.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18Y/main/wyykFL/py/[%E7%91%9F]618.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
     },
-    {
-      "key": "missav666",
-      "name": "5❤️missav666【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
- },
     {
       "key": "香蕉4区test",
       "name": "🔞️香蕉4区test【🔞】",
@@ -77,6 +70,29 @@
       "filterable": 1
     },
     {
+      "key": "missav555",
+      "name": "5❤️missav555【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+    },
+    {
+      "key": "missav666",
+      "name": "5❤️missav666【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
+ },
+    {
+
       "key": "香蕉9合2",
       "name": "❤️香蕉9合1【🔞】",
       "type": 3,
