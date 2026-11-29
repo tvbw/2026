@@ -2,8 +2,8 @@
 # -*- coding: utf-8 -*-
 """
 miss.py
-v3分层自愈 + 导航base64解析 + 播放页关联推荐(最多20条)
-MissAV无nid缓存体系，使用rel$自定义标记实现关联跳转
+v3分层自愈 + 播放页关联推荐优化版
+改动：关联推荐平铺在播放线路内，无需点击子线路；同目录提取，支持随机/顺序最多20条
 """
 import sys
 import os
@@ -19,6 +19,7 @@ import zlib
 import ssl
 import time
 import logging
+import random
 from urllib.parse import urlparse, urljoin, unquote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
@@ -98,6 +99,10 @@ class Config:
     PROBE_MIN_ARTICLE = 1
     PROBE_PATHS       = ("/dm247/cn",)
     MAX_JUMP          = 3
+
+    # 关联推荐配置
+    RELATED_MAX_COUNT = 20
+    SHUFFLE_RELATED = True   # True=随机打乱；False=页面原始顺序
 
     VALID_TLDS = {
         'com', 'net', 'org', 'cc', 'xyz', 'lol', 'vip', 'app', 'top', 'cn',
@@ -548,9 +553,10 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# Spider类：保留全部原始miss业务代码，增加关联推荐函数
+# Spider类：业务代码，关联推荐优化
 # ==================================================================
 class Spider(SpiderBase):
+    CONFIG = Config
     def __init__(self):
         super(Spider, self).__init__()
         self.defaultHost = "https://www.missav666.cc"
@@ -589,15 +595,23 @@ class Spider(SpiderBase):
     def manualVideoCheck(self):
         return False
 
-    def _get_related_videos(self, detail_url, limit=20):
-        """获取同分类关联推荐，最多返回20条，MissAV无nid，直接完整url作为id"""
+    def _get_related_videos(self, detail_url, limit=20, shuffle=False):
+        """
+        【优化】只取本片**父分类目录**页面；父目录解析失败兜底最近更新
+        :param detail_url: 当前影片完整详情url
+        :param limit: 最大返回条数
+        :param shuffle: True随机打乱，False页面原始顺序
+        :return: list[dict]
+        """
         res_list = []
         try:
             parse_o = urlparse(detail_url)
             path_parts = [p for p in parse_o.path.strip("/").split("/") if p]
+            # url示例 /dm247/cn/abc123 → path_parts = ["dm247","cn","abc123"]
             if len(path_parts)>=3:
                 cat_path = "/" + "/".join(path_parts[:-1]) + "/"
             else:
+                # 解析失败兜底【最近更新】
                 cat_path = "/dm539/cn/new/"
 
             req_url = self.baseHost + cat_path
@@ -616,6 +630,8 @@ class Spider(SpiderBase):
                 })
                 if len(res_list) >= limit:
                     break
+            if shuffle:
+                random.shuffle(res_list)
         except Exception as e:
             LOG.debug("关联推荐获取异常 %s", e)
         return res_list
@@ -746,16 +762,11 @@ class Spider(SpiderBase):
         result = {
             "class": [
                 {"type_name": "✨新作上市", "type_id": "/dm635/cn/release"},
-                {"type_name": "👑HEYZO", "type_id": "/dm2208642/cn/heyzo"},
-                {"type_name": "♨️东京热", "type_id": "/dm42/cn/tokyohot"},
-                {"type_name": "🔞一本道", "type_id": "/dm5199603/cn/1pondo"},
-                {"type_name": "💎FC2", "type_id": "/dm597/cn/fc2"},
-                {"type_name": "🔓无码流出", "type_id": "/dm817/cn/uncensored-leak"},
-                {"type_name": "🔥最近更新", "type_id": "/dm539/cn/new"},                
+                {"type_name": "🔥最近更新", "type_id": "/dm539/cn/new"},
                 {"type_name": "⭐今日热门", "type_id": "/dm301/cn/today-hot"},
                 {"type_name": "📊本週热门", "type_id": "/dm170/cn/weekly-hot"},
                 {"type_name": "🏆本月热门", "type_id": "/dm273/cn/monthly-hot"},
-                {"type_name": "💬中文字幕", "type_id": "/dm278/cn/chinese-subtitle"}
+                {"type_name": "💎FC2", "type_id": "/dm597/cn/fc2"}
             ]
         }
         if filter:
@@ -838,25 +849,28 @@ class Spider(SpiderBase):
             from_list.append("官方原线")
             url_list.append("正片$%s" % target_url)
 
-        # ============ 获取最多20条同分类关联推荐 ============
-        related_items = self._get_related_videos(target_url, limit=20)
-        rel_sub_list = []
+        # ============【优化：同目录关联推荐，平铺在播放点后面，不新增父线路】============
+        related_items = self._get_related_videos(
+            target_url,
+            limit=self.CONFIG.RELATED_MAX_COUNT,
+            shuffle=self.CONFIG.SHUFFLE_RELATED
+        )
+        # 不新增$$$分割的新线路，直接追加到当前url_list末尾；from_list复用已有线路名称，条目用rel$标记跳转详情
         for idx, ri in enumerate(related_items):
-            label = f"【推荐{idx+1}】{ri.get('remark','')} {ri.get('name','')}"
-            rel_sub_list.append(f"{label}$rel${ri.get('url','')}")
-        if len(rel_sub_list) > 0:
-            from_list.append("🔗相关推荐")
-            url_list.append("#".join(rel_sub_list))
-        # ====================================================
+            label = f"【相关{idx+1:02d}】{ri.get('remark','')} {ri.get('name','')}"
+            # 直接追加到url_list，和正片放在同一个线路下，上层UI直接全部展示，不需要点进子线路
+            url_list.append(f"{label}$rel${ri.get('url','')}")
+        # =================================================================================
 
         play_from = "$$$".join(from_list)
         play_url = "$$$".join(url_list)
+
         intro_desc = (
             "【🦋 官方交流群: %s】\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             "【当前接入节点】: %s (动态自愈引擎已就绪)\n"
             "影片标题：%s\n"
-            "关联推荐数量：%d条"
+            "同目录关联条目：%d条"
         ) % (self.tgGroup, self.baseHost, vod_name, len(related_items))
         escaped_desc = intro_desc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         return {
@@ -880,7 +894,7 @@ class Spider(SpiderBase):
             "Referer": self.baseHost + "/",
             "Accept": "*/*"
         }
-        # 识别关联标记rel$，跳转至详情页
+        # 识别rel$标记，跳转至详情页
         if play_url.startswith("rel$"):
             real_detail_url = play_url[4:]
             return {
