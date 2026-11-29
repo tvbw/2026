@@ -54,10 +54,10 @@ class Spider(SpiderBase):
     def __init__(self):
         super(Spider, self).__init__()
         # 兜底默认域名
-        self.defaultHost = "https://www.missav888.cc"
+        self.defaultHost = "https://www.missav666.cc"
         self.baseHost = self.defaultHost
         # 导航发布站双活入口
-        self.navUrls = ["https://x99dh.cc", "https://x99dh.one"]
+        self.navUrls = ["https://x99dh.cc", "https://x99dh.art"]
         self.tgGroup = "https://t.me/tvshare23"
         self.brandActor = "🦋 TG群: @tvshare23"
         self.brandDirector = "🦋 蝴蝶影视"
