@@ -47,17 +47,6 @@
       "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
  },
     {
-      "key": "missav3",
-      "name": "5❤️missav3【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://raw.githubusercontent.com/wliqi495-create/tvbox/8294f4be12c293837c17ae7f54176ae7c1736c9f/py/missavcn.py#L57"   
- },
-    {
       "key": "香蕉4区test",
       "name": "🔞️香蕉4区test【🔞】",
       "type": 3,
