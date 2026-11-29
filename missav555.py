@@ -78,7 +78,8 @@ class Config:
 
     # 三级直达主页网址
     SEED_HOSTS = [
-        "https://www.missav666.cc",
+        "https://www.missav09.com",
+        "https://www.thisav66.com",
         "https://www.missav888.cc",
     ]
     # 二级导航网址
@@ -90,7 +91,7 @@ class Config:
     # 一级导航跳转网址：无
     SECONDARY_PUBLISH_URLS = []
 
-    FALLBACK_HOST = "https://www.missav666.cc"
+    FALLBACK_HOST = "https://www.missav123.nl"
 
     PUBLISH_TIMEOUT   = 12
     PROBE_TIMEOUT     = 12
