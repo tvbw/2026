@@ -37,11 +37,9 @@ except ImportError:
 
 HOST_DEFAULT = "https://missav.media"
 FALLBACK_HOSTS = [
-    "https://missav.ai/dm247/cn",
-    "https://missav.mrst.one",
-    "https://missav.media",
+    "https://missav.media/cn",
 ]
-NAV_URLS = ["https://x99dh.vip", "https://x99dh.my"]
+NAV_URLS = ["https://99dh.net/", "https://99dh.ws/"]
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/128.0.0.0 Safari/537.36"
 
 # 分类（实测可用 dm 路径）
