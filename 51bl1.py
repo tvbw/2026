@@ -66,7 +66,7 @@ class Config:
 
     # ================== 域名配置 ==================
     # SEED_HOSTS：三级直达真实内容站（当前无，保留空）
-    SEED_HOSTS = []
+    SEED_HOSTS = [ "https://d36tmvlqa1tkhg.cloudfront.net/", ]
 
     # PUBLISH_URLS：一级发布页（主锚点）
     PUBLISH_URLS = [
