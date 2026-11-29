@@ -94,9 +94,9 @@ ROUTES = {
 CATS = [
     {"type_id": "monthly-hot", "type_name": "本月热门"},
     {"type_id": "weekly-hot", "type_name": "本周热门"},
-    {"type_id": "heyzo", "type_name": "HEYZO"},
-    {"type_id": "tokyohot", "type_name": "东京热"},
     {"type_id": "1pondo", "type_name": "一本道"},
+    {"type_id": "tokyohot", "type_name": "东京热"},
+    {"type_id": "heyzo", "type_name": "HEYZO"},
     {"type_id": "fc2", "type_name": "FC2"},
     {"type_id": "chinese-subtitle", "type_name": "中文字幕"},
     {"type_id": "new", "type_name": "最近更新"},
