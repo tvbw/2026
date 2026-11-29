@@ -1,18 +1,12 @@
 # -*- coding: utf-8 -*-
 """
-51大赛 · 发布页直达版（v12 · 二级目录平铺）
+51大赛 · 发布页直达版（v13 · mrdld解析器移植）
 ================================
-针对 51 系列“三级域名失效快、无法自动跳转、仅发布页长期有效”的特点：
-- 【核心】以 PUBLISH_URLS（发布页）为唯一可靠锚点，并发抓取
-- 【解析】多策略提取真实内容站域名：
-    * <a href="https://..."> 链接
-    * JavaScript 变量（如 backupLine = [...]）
-    * Base64 编码的脚本内容（部分发布页用这种方式隐藏域名）
-    * 中文提示附近的裸域名
-- 【直达】提取到候选后，并发探测，命中即写缓存返回
-- 【缓存】发布页解析结果 TTL 6 小时，避免每次 init 都重新抓
-- 【极速】即使只配 1 个发布页，也能在 5~10 秒内完成
-- 业务逻辑（列表解析 / 图片 / 播放 / 相关推荐）与 v10 完全一致
+移植自 mrdld_v9 的功能：
+  - PublishResolver 多级跳转链（HTTP 3xx / meta refresh / location.href）
+  - HOST + PUB 双缓存，命中可秒进
+  - SECONDARY_PUBLISH_URLS 二级发布页平铺
+  - 播放页关联推荐（保留原 _install_playlist_extension）
 """
 import json
 import re
@@ -21,7 +15,7 @@ import time
 import base64
 import hashlib
 import logging
-from urllib.parse import unquote, urlparse
+from urllib.parse import unquote, urlparse, urljoin, quote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 
 import requests
@@ -53,28 +47,33 @@ class Config:
     SITE_KEYWORDS        = ["51爆料2", "51cg"]
     PLAY_FROM            = "51爆料2"
     PLAY_FALLBACK_TITLE  = "51爆料2"
-    HOST_CACHE_KEY       = "51bl2_host_v12"
+    HOST_CACHE_KEY       = "51bl2_host_v13"
+    PUB_CACHE_KEY        = "51bl2_pub_v13"
     HOST_CACHE_TTL       = 6 * 3600
 
-    # ================== 发布页（唯一可靠锚点，可只配 1 个）==================
+    # ================== 发布页 ==================
+    # 一级跳板页
     PUBLISH_URLS = [
         "https://www.yobbmdnp.cc/",
     ]
-    # ---- 二级发布页（硬编码保底，域名变了再改这里）----
+    # 二级发布页平铺（保底）
     PUBLISH_FALLBACK_AFTER_JUMP = [
         "https://www.51blk5.com/",
     ]
-    # 三级域名（可选，通常失效快，留空则完全依赖发布页）
+    SECONDARY_PUBLISH_URLS = PUBLISH_FALLBACK_AFTER_JUMP
+    # 三级种子（可选）
     SEED_HOSTS = []
 
     FALLBACK_HOST = None
 
-    # ================== 探测参数（针对发布页直达优化）==================
-    PUBLISH_TIMEOUT    = 10    # 发布页抓取超时
-    PROBE_TIMEOUT      = 8     # 候选域名探测超时
-    FAST_TIMEOUT       = 5     # 缓存校验超时
+    # ================== 探测参数 ==================
+    PUBLISH_TIMEOUT    = 10
+    PROBE_TIMEOUT      = 8
+    FAST_TIMEOUT       = 5
     PROBE_MIN_HTML     = 2000
     PROBE_MIN_ARTICLE  = 1
+    PROBE_PATHS        = ("/",)
+    MAX_JUMP           = 3
 
     # ================== 站点结构特征 ==================
     SITE_MARKERS = [
@@ -112,7 +111,7 @@ class Config:
 
     EXTRA_BLACKLIST = ('beian.miit.gov.cn', 'w3.org', 'example.com')
 
-    # ================== 列表选择器（v10 多结构）==================
+    # ================== 列表选择器 ==================
     SEL_ARTICLE      = (
         "#index article, #archive article, article, "
         ".realtime-card, .video-card, .video-item, .post-item, .card-item"
@@ -127,18 +126,12 @@ class Config:
     SEL_SUMMARY      = ".post-content"
     SEL_TITLE        = ".post-title, h1"
 
-    # ================== 导航解析（一级 + 二级平铺）==================
-    # 根节点：主导航栏（注意页面里还有 side-toolbar-list 等副导航，必须限定）
+    # ================== 导航 ==================
     SEL_NAV_ROOT = "ul.navbar-nav.mr-auto"
-    # 一级菜单项
     SEL_NAV_ITEM = "li.nav-item"
-    # 一级项里的直接链接/按钮
     SEL_NAV_LINK = "a.nav-link"
     SEL_NAV_TOGGLE = "button.nav-link"
-    # 二级子菜单链接
-    # 相对二级菜单容器内部使用（pyquery 选择器不含上下文自身，不能写成 ul.dropdown-menu ...）
     SEL_SUB_MENU_ITEM = "li.dropdown-item a"
-    # 仅这些内容路径视为可点播的分类
     NAV_VALID_PREFIXES = ("/category/",)
 
     SEL_NAV = [
@@ -215,35 +208,34 @@ class Config:
 
 
 # ==================================================================
-# ② 发布页直达解析器
+# ② 发布页直达解析器（mrdld 移植版）
 # ==================================================================
 class PublishResolver:
-    """以发布页为唯一可靠锚点：
-    1) 缓存有效 → 校验后直接返回
-    2) 并发抓取所有 PUBLISH_URLS
-    3) 多策略提取候选域名：<a href> / JS变量 / Base64 / 中文提示 / 裸域名
-    4) 并发探测候选域名，命中即返回
-    5) 全部失败 → 回退缓存或第一个发布页（而非内容站）
-    """
+    META_REFRESH_RE = re.compile(
+        r'<meta[^>]+http-equiv\s*=\s*["\']?refresh["\']?[^>]*?'
+        r'content\s*=\s*["\']?\s*\d+\s*;\s*url\s*=\s*([^"\'>\s]+)',
+        re.I,
+    )
+    JS_LOCATION_RE = re.compile(
+        r'(?:window\.|document\.|top\.)?location(?:\.href)?\s*=\s*["\']([^"\']+)["\']'
+        r'|'
+        r'(?:window\.|document\.|top\.)?location\.(?:replace|assign)\s*\(\s*["\']([^"\']+)["\']',
+        re.I,
+    )
 
     def __init__(self, cfg, fetcher, cache_get=None, cache_set=None):
         self.cfg = cfg
         self.fetch = fetcher
         self.cache_get = cache_get
         self.cache_set = cache_set
-
-    # -------------------- 基础 --------------------
-    def _safe_fetch(self, url, timeout):
-        try:
-            return self.fetch(url, timeout=timeout)
-        except Exception as e:
-            LOG.debug("fetch 异常 %s: %s", url, e)
-            return None
+        self._publish_origins = set()
+        for u in list(cfg.PUBLISH_URLS) + list(cfg.SECONDARY_PUBLISH_URLS):
+            o = self._origin(u)
+            if o:
+                self._publish_origins.add(o)
 
     @staticmethod
-    def _final_host(url):
-        if not url:
-            return ""
+    def _origin(url):
         try:
             p = urlparse(url)
             if p.scheme in ("http", "https") and p.netloc:
@@ -252,8 +244,36 @@ class PublishResolver:
             pass
         return ""
 
-    # -------------------- 页面判定 --------------------
-    def _is_blocked_page(self, html):
+    @staticmethod
+    def _normalize_url(u, base_url=""):
+        u = unquote(str(u or "")).strip().strip('"\' ')
+        if not u:
+            return ""
+        u = u.replace("\\/", "/")
+        if u.startswith("//"):
+            u = "https:" + u
+        if not u.startswith("http"):
+            u = urljoin(base_url or "", u)
+        return u
+
+    def _is_publish_origin(self, url):
+        o = self._origin(url)
+        return bool(o and o in self._publish_origins)
+
+    def _fetch(self, url, timeout=None, allow_redirects=True):
+        try:
+            return self.fetch(url, timeout=timeout, allow_redirects=allow_redirects)
+        except TypeError:
+            try:
+                return self.fetch(url, timeout=timeout)
+            except Exception as e:
+                LOG.debug("fetch 异常 %s: %s", url, e)
+                return None
+        except Exception as e:
+            LOG.debug("fetch 异常 %s: %s", url, e)
+            return None
+
+    def _is_blocked(self, html):
         if not html:
             return False
         low = html.lower()
@@ -268,50 +288,50 @@ class PublishResolver:
     def _site_ok(self, html):
         if not html or len(html) < self.cfg.PROBE_MIN_HTML:
             return False
-        if self._is_blocked_page(html):
+        if self._is_blocked(html):
             return False
         low = html.lower()
-        has_article = (low.count("<article") >= self.cfg.PROBE_MIN_ARTICLE
-                       or low.count("realtime-card") >= self.cfg.PROBE_MIN_ARTICLE
-                       or low.count("video-card") >= self.cfg.PROBE_MIN_ARTICLE)
-        has_marker = any(m in low for m in self.cfg.SITE_MARKERS)
-        has_keyword = self.cfg.match_keyword(html)
-        return has_article or has_marker or has_keyword
+        article_cnt = low.count("<article")
+        marker_hit = any((m.lower() in low) for m in self.cfg.SITE_MARKERS)
+        has_article = (article_cnt >= self.cfg.PROBE_MIN_ARTICLE) or marker_hit
+        return has_article or self.cfg.match_keyword(html)
 
-    # -------------------- 多策略提取候选域名 --------------------
-    def _extract_hosts_from_publish(self, html):
-        """从发布页 HTML 中提取真实内容站域名候选。"""
+    def _looks_like_publish(self, html):
+        if not html:
+            return False
+        markers = ('发布页', '最新地址', '永久地址', '新地址',
+                   '收藏本站', '请收藏', '防走失', '导航页')
+        return any(m in html for m in markers)
+
+    def _extract_candidates(self, html, base_url=""):
         if not html:
             return []
-
+        html = html[:100000]
         hosts, seen = [], set()
 
-        def _add(h):
-            h = self._final_host(h)
+        def _add(raw):
+            h = self._normalize_url(raw, base_url)
+            h = self._origin(h)
             if not h:
                 return
             hl = h.lower()
-            if any(bl in hl for bl in self.cfg.DOMAIN_BLACKLIST):
+            if any(b in hl for b in self.cfg.DOMAIN_BLACKLIST):
                 return
-            if any(bl in hl for bl in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
+            if any(b in hl for b in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
                 return
-            # 排除发布页自身
-            if h.rstrip("/") in [u.rstrip("/") for u in self.cfg.PUBLISH_URLS]:
+            if self._is_publish_origin(h):
                 return
             if h in seen:
                 return
             seen.add(h)
             hosts.append(h)
 
-        # 策略1：<a href="https://..."> 链接
-        for m in re.finditer(r'<a\b[^>]+href=["\'](https?://[^"\']+)["\']', html):
+        for m in re.finditer(r'<a\b[^>]+href=["\']([^"\']+)["\']', html, re.I):
             _add(m.group(1))
-
-        # 策略2：JavaScript 变量中的域名（如 backupLine = ["https://..."]）
+        for m in re.finditer(r'https?://[^\s"\'<>()\[\]{},;]+', html):
+            _add(m.group(0))
         for m in re.finditer(r'["\'](https?://[^"\']+)["\']', html):
             _add(m.group(1))
-
-        # 策略3：Base64 编码的脚本内容（部分发布页用这种方式隐藏域名）
         for b64_match in re.finditer(r'["\']([A-Za-z0-9+/=]{80,})["\']', html):
             try:
                 decoded = base64.b64decode(b64_match.group(1)).decode("utf-8", "ignore")
@@ -319,175 +339,353 @@ class PublishResolver:
                     _add(m.group(1))
             except Exception:
                 continue
-
-        # 策略4：中文提示附近的域名
         for m in re.finditer(
-            r'(?:新地址|新网址|永久地址|最新地址|最新域名|官方入口|请访问|访问地址|线路[一二三四五六七八九十\d]+)'
-            r'[：:\s]*((?:https?://)?[a-zA-Z0-9][a-zA-Z0-9.\-]{3,}\.[a-zA-Z]{2,10})',
+            r'(?:新地址|新网址|永久地址|最新地址|最新域名|官方入口|请访问|访问地址|'
+            r'线路[一二三四五六七八九十\d]+)[：:\s]*'
+            r'((?:https?://)?[a-zA-Z0-9][a-zA-Z0-9.\-]{3,}\.[a-zA-Z]{2,10})',
             html
         ):
             u = m.group(1)
             if not u.startswith("http"):
                 u = "https://" + u
             _add(u)
-
-        # 策略5：裸域名扫描（严格 TLD + 黑名单）
         for m in re.finditer(
             r'(?<![\w.\-])((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,10})(?![\w.\-])',
             html
         ):
             d = m.group(1).lower().strip('.')
-            parts = d.split(".")
-            if len(parts) < 2 or parts[-1] not in self.cfg.VALID_TLDS:
+            if d.split('.')[-1] not in self.cfg.VALID_TLDS:
                 continue
             _add("https://" + d)
+        return hosts[:30]
 
-        return hosts[:20]
-
-    # -------------------- 并发探测 --------------------
-    def _probe_hosts(self, urls, tag="探测"):
-        if not urls:
+    def _extract_html_jump(self, html, base_url):
+        if not html:
             return ""
-        urls = [u.rstrip("/") + "/" for u in urls]
-        try:
-            with ThreadPoolExecutor(max_workers=min(8, len(urls))) as ex:
-                futs = {ex.submit(self._safe_fetch, u, self.cfg.PROBE_TIMEOUT): u
-                        for u in urls}
-                for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT + 5):
-                    u = futs[f]
-                    try:
-                        r = f.result()
-                    except Exception as e:
-                        print(f"  [{tag}] {u} 异常: {e}")
-                        continue
-                    if r is None:
-                        print(f"  [{tag}] {u} 无响应")
-                        continue
-                    if r.status_code != 200:
-                        print(f"  [{tag}] {u} HTTP={r.status_code}")
-                        continue
-                    if not self._site_ok(r.text):
-                        print(f"  [{tag}] {u} 内容不匹配 (len={len(r.text or '')})")
-                        continue
-                    final = self._final_host(r.url) or u.rstrip("/")
-                    print(f"  [{tag}] {u} → {final} 命中")
-                    return final
-        except Exception as e:
-            LOG.debug("%s 并发异常: %s", tag, e)
+        m = self.META_REFRESH_RE.search(html)
+        if m:
+            return self._normalize_url(m.group(1), base_url)
+        m = self.JS_LOCATION_RE.search(html)
+        if m:
+            return self._normalize_url(m.group(1) or m.group(2), base_url)
         return ""
 
-    # -------------------- 缓存 --------------------
-    def _read_cache(self):
+    def _resolve_publish_chain(self, start_url):
+        cur = start_url.rstrip("/") + "/"
+        visited = set()
+        last_publish = ""
+        candidates = []
+        for _ in range(self.cfg.MAX_JUMP + 1):
+            if not cur or cur in visited:
+                break
+            visited.add(cur)
+            r = self._fetch(cur, self.cfg.PUBLISH_TIMEOUT, allow_redirects=True)
+            if r is None or r.status_code != 200:
+                break
+            final_url = (getattr(r, "url", None) or cur).rstrip("/") + "/"
+            html = r.text or ""
+            if not self._is_publish_origin(final_url) and self._site_ok(html):
+                return [final_url], ""
+            if self._is_publish_origin(final_url) or self._looks_like_publish(html):
+                last_publish = final_url
+                candidates.extend(self._extract_candidates(html, final_url))
+                jump = self._extract_html_jump(html, final_url)
+                if jump and (jump.rstrip("/") + "/") not in visited:
+                    cur = jump
+                    continue
+                break
+            candidates.extend(self._extract_candidates(html, final_url))
+            break
+        seen, uniq = set(), []
+        for c in candidates:
+            c = c.rstrip("/")
+            if c and c not in seen:
+                seen.add(c)
+                uniq.append(c)
+        return uniq, last_publish
+
+    def _probe_one(self, host, timeout=None):
+        base = self._origin(host) or host.rstrip("/")
+        if not base:
+            return ""
+        for path in (self.cfg.PROBE_PATHS or ("/",)):
+            if not path.startswith("/"):
+                path = "/" + path
+            url = base + path
+            r = self._fetch(url, timeout or self.cfg.PROBE_TIMEOUT,
+                            allow_redirects=True)
+            if r is None or r.status_code != 200:
+                continue
+            if not self._site_ok(r.text):
+                continue
+            final = self._origin(getattr(r, "url", None) or base) or base
+            if self._is_publish_origin(final):
+                continue
+            return final
+        return ""
+
+    def _probe_hosts(self, hosts):
+        if not hosts:
+            return ""
+        try:
+            ex = ThreadPoolExecutor(max_workers=min(8, len(hosts)))
+        except Exception:
+            return ""
+        try:
+            futs = {ex.submit(self._probe_one, h): h for h in hosts}
+            try:
+                for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT + 5):
+                    try:
+                        hit = f.result()
+                    except Exception:
+                        continue
+                    if hit:
+                        print(f"  [探测] 命中 {hit}")
+                        for x in futs:
+                            x.cancel()
+                        return hit
+            except Exception:
+                pass
+        finally:
+            try:
+                ex.shutdown(wait=False)
+            except Exception:
+                pass
+        return ""
+
+    def _read_cache(self, key, field):
         if not self.cache_get:
             return ""
         try:
-            raw = self.cache_get(self.cfg.HOST_CACHE_KEY)
+            raw = self.cache_get(key)
         except Exception:
             return ""
         if not raw:
             return ""
-        if isinstance(raw, str):
-            s = raw.strip()
-            if s.startswith("http"):
-                return s.rstrip("/")
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "ignore")
+        if isinstance(raw, dict):
+            return str(raw.get(field) or "").strip()
+        s = str(raw).strip()
+        if s.startswith("{"):
             try:
-                d = json.loads(s)
-                if isinstance(d, dict):
-                    return str(d.get("host") or "").rstrip("/")
+                return str(json.loads(s).get(field) or "").strip()
             except Exception:
                 return ""
-        return ""
+        return s
 
-    def _write_cache(self, host):
-        if not self.cache_set or not host:
+    def _write_cache(self, key, data):
+        if not self.cache_set or not data:
             return
         try:
-            self.cache_set(self.cfg.HOST_CACHE_KEY,
-                           json.dumps({"host": host, "ts": int(time.time())}))
+            d = dict(data)
+            d.setdefault("ts", int(time.time()))
+            self.cache_set(key, json.dumps(d))
         except Exception:
             pass
 
-    # -------------------- 主入口 --------------------
-    def resolve(self):
-        # 1) 缓存命中
-        cached = self._read_cache()
-        if cached:
-            r = self._safe_fetch(cached + "/", self.cfg.FAST_TIMEOUT)
-            if r is not None and r.status_code == 200 and self._site_ok(r.text):
-                final = self._final_host(r.url) or cached
-                print(f"缓存有效: {cached}" + (f" → {final}" if final != cached else ""))
-                if final != cached:
-                    self._write_cache(final)
-                return final
-            print(f"缓存失效: {cached}")
-
-        # 2) 并发抓取所有发布页
-        publish_urls = [u.rstrip("/") + "/" for u in self.cfg.PUBLISH_URLS]
-        if not publish_urls:
-            print("[发布页] 未配置 PUBLISH_URLS，无法解析")
-            return self._fallback(cached, "无发布页")
-
-        print(f"[发布页直达] 并发抓取 {len(publish_urls)} 个发布页 ...")
-        candidates = []
-        try:
-            with ThreadPoolExecutor(max_workers=min(8, len(publish_urls))) as ex:
-                futs = {ex.submit(self._safe_fetch, u, self.cfg.PUBLISH_TIMEOUT): u
-                        for u in publish_urls}
-                for f in as_completed(futs, timeout=self.cfg.PUBLISH_TIMEOUT + 8):
-                    u = futs[f]
-                    try:
-                        r = f.result()
-                    except Exception as e:
-                        print(f"  [发布页] {u} 异常: {e}")
-                        continue
-                    if r is None or r.status_code != 200:
-                        print(f"  [发布页] {u} 失败 (HTTP={getattr(r, 'status_code', '无响应')})")
-                        continue
-                    hosts = self._extract_hosts_from_publish(r.text or "")
-                    if hosts:
-                        print(f"  [发布页] {u} → 提取 {len(hosts)} 个候选: {hosts[:5]}")
-                        candidates.extend(hosts)
-                    else:
-                        print(f"  [发布页] {u} → 未提取到候选")
-        except Exception as e:
-            LOG.debug("发布页并发异常: %s", e)
-
-        # 去重
-        seen, unique_candidates = set(), []
-        for h in candidates:
-            h = h.rstrip("/")
-            if h and h not in seen:
-                seen.add(h)
-                unique_candidates.append(h)
-
-        if not unique_candidates:
-            print("[发布页] 所有发布页均未提取到候选域名")
-            return self._fallback(cached, "无候选")
-
-        # 3) 并发探测候选域名
-        print(f"[直达] 探测 {len(unique_candidates)} 个候选 ...")
-        final = self._probe_hosts(unique_candidates, tag="直达")
-        if final:
-            self._write_cache(final)
-            return final
-
-        return self._fallback(cached, "探测全部失败")
-
     def _fallback(self, cached, reason):
         if cached:
-            print(f"【警告】回退过期缓存: {cached}")
+            print(f"【警告】回退过期缓存（{reason}）: {cached}")
             return cached
         if getattr(self.cfg, "FALLBACK_HOST", None):
             fb = self.cfg.FALLBACK_HOST.rstrip("/")
-            print(f"【警告】回退 FALLBACK_HOST: {fb}")
+            print(f"【警告】回退 FALLBACK_HOST（{reason}）: {fb}")
             return fb
         if self.cfg.PUBLISH_URLS:
             fb = self.cfg.PUBLISH_URLS[0].rstrip("/")
-            print(f"【警告】回退第一个发布页（注意：这不是内容站）: {fb}")
+            print(f"【警告】回退第一个发布页（{reason}）: {fb}")
             return fb
-        print(f"【错误】彻底失败: {reason}")
+        print(f"【失败】无可回退（{reason}）")
         return ""
 
+    def resolve(self):
+        # 1) HOST 缓存
+        cached_host = self._read_cache(self.cfg.HOST_CACHE_KEY, "host")
+        if cached_host and not self._is_publish_origin(cached_host):
+            hit = self._probe_one(cached_host, self.cfg.FAST_TIMEOUT)
+            if hit:
+                print(f"[HOST缓存] 有效: {hit}")
+                if hit != cached_host:
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+            print(f"[HOST缓存] 失效: {cached_host}")
+
+        # 2) PUB 缓存
+        pub_cached = self._read_cache(self.cfg.PUB_CACHE_KEY, "pub")
+        if pub_cached:
+            r = self._fetch(pub_cached.rstrip("/") + "/",
+                            self.cfg.FAST_TIMEOUT, allow_redirects=True)
+            if r is not None and r.status_code == 200:
+                final_url = (getattr(r, "url", None) or pub_cached).rstrip("/")
+                if not self._is_publish_origin(final_url) and self._site_ok(r.text):
+                    print(f"[PUB缓存] 直达内容站: {final_url}")
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": final_url})
+                    return final_url
+                hit = self._probe_hosts(
+                    self._extract_candidates(r.text or "", final_url))
+                if hit:
+                    print(f"[PUB缓存] {pub_cached} → 命中 {hit}")
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                    return hit
+            print(f"[PUB缓存] 失效: {pub_cached}")
+
+        # 3) 一级跳板链式解析
+        for pub_url in self.cfg.PUBLISH_URLS:
+            print(f"[一级页] 解析: {pub_url}")
+            cands, pub_final = self._resolve_publish_chain(pub_url)
+            if pub_final:
+                self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
+            hit = self._probe_hosts(cands)
+            if hit:
+                print(f"[一级页] 命中: {hit}")
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 4) 二级发布页平铺
+        for fb_url in self.cfg.SECONDARY_PUBLISH_URLS:
+            print(f"[二级页] 解析: {fb_url}")
+            cands, pub_final = self._resolve_publish_chain(fb_url)
+            if pub_final:
+                self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
+            hit = self._probe_hosts(cands)
+            if hit:
+                print(f"[二级页] 命中: {hit}")
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 5) SEED
+        if self.cfg.SEED_HOSTS:
+            print(f"[SEED] 探测 {len(self.cfg.SEED_HOSTS)} 个种子")
+            hit = self._probe_hosts(list(self.cfg.SEED_HOSTS))
+            if hit:
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 6) 回退
+        return self._fallback(cached_host, "全部策略失败")
+
+
+# ==================================================================
+# ③ Spider 主体
+# ==================================================================
+class Spider(BaseSpider):
+    CONFIG = Config
+
+    def __init__(self, *a, **kw):
+        try:
+            super().__init__(*a, **kw)
+        except Exception:
+            pass
+        self.proxies = {}
+        self.host = ""
+        self.headers = dict(self.CONFIG.HEADERS)
+        self._mem_cache = {}
+
+    def _cache_get(self, key):
+        fn = getattr(self, "getCache", None)
+        if callable(fn):
+            try:
+                v = fn(key)
+                if v:
+                    return v
+            except Exception:
+                pass
+        return self._mem_cache.get(key)
+
+    def _cache_set(self, key, value):
+        self._mem_cache[key] = value
+        fn = getattr(self, "setCache", None)
+        if callable(fn):
+            try:
+                fn(key, value)
+            except Exception:
+                pass
+
+    def init(self, extend=""):
+        global img_cache
+        img_cache.clear()
+        self._mem_cache = {}
+        self.proxies = {}
+        self.headers = dict(self.CONFIG.HEADERS)
+
+        raw_extend = {}
+        if isinstance(extend, dict):
+            raw_extend = dict(extend)
+        elif isinstance(extend, str) and extend.strip().startswith("{"):
+            try:
+                raw_extend = json.loads(extend)
+            except Exception:
+                raw_extend = {}
+        if raw_extend:
+            self.proxies = {k: v for k, v in raw_extend.items()
+                            if k in ("http", "https", "all")}
+
+        manual = raw_extend.get("host", "") if isinstance(raw_extend, dict) else ""
+        if not manual and isinstance(extend, str) and extend.strip().startswith("http"):
+            manual = extend.strip()
+        if manual:
+            manual = manual.strip().rstrip("/")
+            if not manual.startswith("http"):
+                manual = "https://" + manual
+            self.host = manual
+            print(f"【extend 指定】使用域名: {self.host}")
+        else:
+            self.host = self.get_working_host()
+
+        if self.host:
+            self.headers.update({"Origin": self.host, "Referer": self.host + "/"})
+        print(f"使用站点: {self.host}")
+
+    def getName(self):
+        return "🍉%s|发布页秒跳自愈版" % self.CONFIG.SITE_NAME
+
+    def isVideoFormat(self, url):
+        return any(e in (url or "") for e in (".m3u8", ".mp4", ".ts"))
+
+    def manualVideoCheck(self):
+        return False
+
+    def destroy(self):
+        global img_cache
+        img_cache.clear()
+        self._mem_cache = {}
+
+    def get_working_host(self):
+        resolver = PublishResolver(
+            self.CONFIG, self._request,
+            cache_get=self._cache_get,
+            cache_set=self._cache_set,
+        )
+        return resolver.resolve()
+
+    def _request(self, url, timeout=None, **kw):
+        kw.setdefault("allow_redirects", True)
+        try:
+            return requests.get(
+                url, headers=self.headers, proxies=self.proxies,
+                timeout=timeout or self.CONFIG.PROBE_TIMEOUT,
+                verify=False, **kw)
+        except Exception:
+            return None
+
+    def getpq(self, data):
+        try:
+            return pq(data)
+        except Exception:
+            return pq(data.encode("utf-8"))
+
+    def _abs(self, href):
+        href = (href or "").strip()
+        if not href:
+            return ""
+        if href.startswith("http"):
+            return href
+        if href.startswith("//"):
+            return "https:" + href
+        if not self.host:
+            return href
+        return self.host + (href if href.startswith("/") else "/" + href)
 
 # ==================================================================
 # ③ 主爬虫（业务逻辑与 v10 一致，仅替换 host 解析）
