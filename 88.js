@@ -25,25 +25,26 @@
       "api": "https://gh-proxy.com/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
-      "key": "missav1",
-      "name": "5❤️missav1【🔞】",
+      "key": "missav555",
+      "name": "5❤️missav555【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://raw.githubusercontent.com/hoyittvggfh45/moytv/8c600da213424f10b9d1f584ddb380862042233d/assets/py_spiders/missav.py#L22"    },
+      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+    },
     {
-      "key": "missav2",
-      "name": "5❤️missav2【🔞】",
+      "key": "missav666",
+      "name": "5❤️missav666【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://raw.githubusercontent.com/wliqi495-create/tvbox/8294f4be12c293837c17ae7f54176ae7c1736c9f/py/missavcn.py#L57"   
+      "api": "https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
  },
     {
       "key": "missav3",
