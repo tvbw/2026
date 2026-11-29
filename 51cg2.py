@@ -1,8 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-51cg2 · 导航探测标准模板v3分层自愈
-变更：移除旧版一级跳板解析器，接入v3标准PublishResolver+auto_install；业务解析、播放增强插件全部保留
+51cg2 · v3分层自愈 + 二级导航下拉平铺完整最终版
 探测顺序：缓存 → SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳板)
+新增：下拉导航子栏目全部平铺输出，命名格式：父菜单·子菜单
 """
 import json
 import re
@@ -11,7 +11,7 @@ import time
 import base64
 import hashlib
 import logging
-from urllib.parse import unquote, urlparse, urljoin
+from urllib.parse import unquote, urlparse, urljoin, quote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from Crypto.Cipher import AES
@@ -40,7 +40,7 @@ if not LOG.handlers:
 img_cache = {}
 
 # ==================================================================
-# ① Config v3分层配置
+# ① Config v3分层配置 + 二级导航平铺选择器
 # ==================================================================
 class Config:
     # 站点身份
@@ -129,6 +129,36 @@ class Config:
             except Exception:
                 continue
         return False
+
+    # ============ 二级目录平铺导航配置 ============
+    SEL_NAV_ROOT = "ul.navbar-nav.mr-auto"
+    SEL_NAV_ITEM = "li.nav-item"
+    SEL_NAV_LINK = "a.nav-link"
+    SEL_NAV_TOGGLE = "button.nav-link"
+    SEL_SUB_MENU_ITEM = "li.dropdown-item a"
+    NAV_VALID_PREFIXES = ("/category/",)
+    SEL_NAV = [
+        "ul.navbar-nav.mr-auto > li.nav-item > a.nav-link",
+        "ul.navbar-nav > li.nav-item > a.nav-link",
+        "ul.navbar-nav li a.nav-link",
+        "#navbarCollapse a.nav-link",
+        ".navbar-nav a.nav-link",
+        ".realtime-tabs a",
+        ".category-tabs a",
+        ".category-list ul li",
+        ".nav-menu li",
+        ".menu li",
+        ".tabs a",
+        "nav ul li",
+        "header nav a",
+        "nav a",
+    ]
+    SEL_SUB_NAV = [
+        "ul.navbar-nav.mr-auto li.nav-item.dropdown > ul.dropdown-menu > li.dropdown-item > a",
+        "ul.dropdown-menu > li.dropdown-item > a",
+        ".dropdown-menu a",
+    ]
+    DEFAULT_CATEGORY = {"type_name": "首页", "type_id": "/"}
 
 # ==================================================================
 # ② v3标准 PublishResolver 完整复制，零修改
@@ -598,8 +628,7 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# ④ Spider主体：业务逻辑完全保留，删除旧get_working_host/_cache_get/_cache_set
-# init本体只重置缓存，探测交给auto_install包装接管
+# ④ Spider主体：业务逻辑 + 二级导航平铺homeContent
 # ==================================================================
 class Spider(BaseSpider):
     CONFIG = Config
@@ -631,7 +660,7 @@ class Spider(BaseSpider):
         img_cache.clear()
         self._mem_cache = {}
 
-    def _request(self, url, timeout=None, **kw):
+    def _request(self, url, timeout=None,** kw):
         kw.setdefault("allow_redirects", True)
         try:
             return requests.get(
@@ -657,7 +686,7 @@ class Spider(BaseSpider):
             return href
         return self.host + (href if href.startswith("/") else "/" + href)
 
-    # ---------- 首页 / 分类 ----------
+    # ---------- 首页【新增：二级下拉导航平铺】----------
     def homeContent(self, filter=False):
         if not self.host:
             return {"class": [], "list": []}
@@ -665,22 +694,89 @@ class Spider(BaseSpider):
         if r is None or r.status_code != 200:
             return {"class": [], "list": []}
         data = self.getpq(r.text)
-        classes = []
-        for sel in ('.category-list ul li', '.nav-menu li',
-                    '.menu li', 'nav ul li'):
-            for k in data(sel).items():
-                a = k('a')
-                href = (a.attr('href') or '').strip()
-                name = (a.text() or '').strip()
-                if href and href != '#' and name:
-                    classes.append({'type_name': name, 'type_id': href})
-            if classes:
-                break
-        if not classes:
-            classes = [{'type_name': '最新', 'type_id': '/latest/'},
-                       {'type_name': '热门', 'type_id': '/hot/'}]
-        return {"class": classes,
-                "list": self.getlist(data("#index article, article"))}
+
+        def _parse_classes(html_doc):
+            """二级下拉导航全部平铺，子项命名为「父菜单·子菜单」"""
+            classes, seen = [], set()
+            C = self.CONFIG
+            def _clean_name(name):
+                return " ".join(str(name or "").split())
+            def _add(href, name, parent=""):
+                href = (href or "").strip()
+                name = _clean_name(name)
+                if not href or not name or href == "#":
+                    return
+                low = href.lower()
+                if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
+                    return
+                # 只保留站内路径
+                if not low.startswith("/"):
+                    return
+                # 只保留首页 和 /category/ 栏目，过滤广告、外部链接
+                if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
+                    return
+                if not href.startswith("http"):
+                    href = "/" + href.lstrip("/")
+                if href in seen:
+                    return
+                seen.add(href)
+                show = name
+                if any(c["type_name"] == show for c in classes) and parent:
+                    show = "%s·%s" % (parent, name)
+                classes.append({"type_name": show, "type_id": href})
+
+            root = html_doc(C.SEL_NAV_ROOT).eq(0)
+            if root.length:
+                for li in root.children(C.SEL_NAV_ITEM).items():
+                    a = li.children(C.SEL_NAV_LINK).eq(0)
+                    btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
+                    menu = li("ul.dropdown-menu")
+                    if menu.length:
+                        # 下拉容器，取出父菜单名字，遍历所有子项
+                        parent_name = _clean_name(
+                            (a.text() or "").strip() or (btn.text() or "").strip()
+                            or (li("button.nav-link div").eq(0).text() or "").strip())
+                        for sub_a in menu(C.SEL_SUB_MENU_ITEM).items():
+                            _add(sub_a.attr("href"),
+                                 (sub_a.attr("title") or "").strip() or (sub_a.text() or "").strip(),
+                                 parent_name)
+                    else:
+                        # 普通一级直链
+                        _add(a.attr("href"),
+                             (a.attr("title") or "").strip() or (a.text() or "").strip())
+            # 兜底兼容旧页面，没有mr‑auto根节点时走旧逻辑
+            if not classes:
+                for sel in C.SEL_NAV + C.SEL_SUB_NAV:
+                    try:
+                        for a in html_doc(sel).items():
+                            _add(a.attr("href"),
+                                 (a.attr("title") or "").strip() or (a.text() or "").strip())
+                    except Exception:
+                        continue
+                    if classes:
+                        break
+            # 保证首页排在第一位
+            uniq_list = []
+            seen_names = set()
+            for c in classes:
+                if c["type_id"] in seen_names:
+                    continue
+                seen_names.add(c["type_id"])
+                uniq_list.append(c)
+            home_item = [x for x in uniq_list if x["type_id"] == "/"]
+            other_items = [x for x in uniq_list if x["type_id"] != "/"]
+            if home_item:
+                final_classes = home_item + other_items
+            else:
+                final_classes = uniq_list
+            if not final_classes:
+                final_classes = [dict(C.DEFAULT_CATEGORY)]
+            return final_classes
+
+        classes = _parse_classes(data)
+        lst = self.getlist(data("#index article, article"))
+        return {"class": classes, "list": lst}
+
     def homeVideoContent(self):
         if not self.host:
             return {"list": []}
@@ -1078,8 +1174,7 @@ def _install_playlist_extension(_C):
         if vid in self._src_cache:
             return self._src_cache[vid]
         r = self._pl_call_detail(vid)
-        vod = ((r.get("list") or [None])[0]) or {}
-        src = _split_sources(vod)
+        src = _split_sources(r.get("list", [{}])[0] or {})
         self._src_cache[vid] = src
         return src
     def _item_parts(self, it, src_idx, current_sources, current_vid):
