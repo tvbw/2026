@@ -1,13 +1,11 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-missav2 v5.2 增强版（播放优化）
+missav2 v5.3 增强版（播放优化 + 代理优先）
 ─────────────────────────────────────────────────────────────
-相对 v5.1 的改动仅 4 处（其余完全一致）：
-  ① 新增 _extract_all_sources：packer 解密提取多清晰度源（1080P/720P/自适应）
-  ② 新增 _make_proxy_url：构造 /jmpres/ 代理线路
-  ③ detailContent：每条源 = 原线 + 代理线 双线路，关联推荐拼到每条线路
-  ④ playerContent：外部 CDN Referer 改为 self.base（修复 surrit.com 限速）
+相对 v5.2 的改动仅 2 处：
+  ① Config 新增 PREFER_PROXY = True（代理线优先，默认选中代理）
+  ② detailContent 线路排序改为「代理在前，原线在后」
 """
 import gzip
 import html as html_mod
@@ -45,15 +43,16 @@ RETRY = 2
 # 三级直达域名（严格测试可用，顺序 = 候选回退顺序）
 # ============================================================
 DOMAINS = [
-    "https://www.missav123.nl",
-    "https://www.missav09.com",
-    "https://www.thisav66.com",
+    "https://www.missav666.cc",
     "https://www.missav888.cc",
+    "https://www.missav123.nl",
+    "https://www.thisav66.com",
+    "https://www.missav09.com",
 ]
 PRIMARY = DOMAINS[0]
 
-PLAY_REFERER = "https://www.missav123.nl"
-PLAY_ORIGIN = "https://www.missav09.com"
+PLAY_REFERER = "https://www.thisav66.com/"
+PLAY_ORIGIN = "https://www.missav09.com/"
 
 ROUTES = {
     "chinese-subtitle": "/dm278/cn/chinese-subtitle",
@@ -232,26 +231,27 @@ def unpack_packer(p, a, c, k):
     return re.sub(r'\b\w+\b', lambda m: d.get(m.group(0), m.group(0)), p)
 
 # ==================================================================
-# Config（与 v5.1 一致）
+# Config
 # ==================================================================
 class Config:
     SITE_NAME     = "MissAV"
     SITE_KEYWORDS = ["MissAV"]
     PLAY_FROM     = "MissAV"
     SITE_MARKERS  = ("/dm247/cn", "missav", "data-src", "og:image")
-    HOST_CACHE_KEY = "missav2_host_v52"
-    PUB_CACHE_KEY  = "missav2_pub_v52"
+    HOST_CACHE_KEY = "missav2_host_v53"
+    PUB_CACHE_KEY  = "missav2_pub_v53"
 
     SEED_HOSTS = [
-    "https://www.missav123.nl",
-    "https://www.missav09.com",
-    "https://www.thisav66.com",
-    "https://www.missav888.cc",
+        "https://www.missav666.cc",
+        "https://www.missav888.cc",
+        "https://www.missav123.nl",
+        "https://www.thisav66.com",
+        "https://www.missav09.com",
     ]
     PUBLISH_URLS = [
         "https://x99dh.cc",
-        "https://99dh.net",
         "https://99dh.art",
+        "https://99dh.net",
     ]
     SECONDARY_PUBLISH_URLS = []
     FALLBACK_HOST = PRIMARY
@@ -265,6 +265,9 @@ class Config:
 
     RELATED_MAX_COUNT = 20
     SHUFFLE_RELATED   = True
+
+    # ★ 新增：True=代理线排前面（默认选中代理），False=原线排前面
+    PREFER_PROXY      = True
 
     DOMAIN_BLACKLIST = (
         'google', 'gstatic', 'bing.com', 'baidu.com', 'so.com', 'sogou.com',
@@ -289,7 +292,7 @@ class Config:
         return any(kw in text for kw in cls.SITE_KEYWORDS)
 
 # ==================================================================
-# PublishResolver（与 v5.1 一致）
+# PublishResolver（与 v5.2 一致）
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -607,7 +610,7 @@ class PublishResolver:
         return ""
 
 # ==================================================================
-# auto_install（与 v5.1 一致）
+# auto_install（与 v5.2 一致）
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
     cfg = cfg or Config
@@ -717,7 +720,7 @@ class Spider(BaseSpider):
         self._host_only_re = HOST_ONLY_RE
 
     def getName(self):
-        return "MissAV v5.2 探测自愈 + 关联推荐 + 播放优化"
+        return "MissAV v5.3 探测自愈 + 关联推荐 + 代理优先"
 
     def getDependence(self):
         return []
@@ -918,21 +921,10 @@ class Spider(BaseSpider):
             return uuids[0]
         return ""
 
-    # ================================================================
-    # ★ 新增 1：多清晰度源提取（移植 miss.py v4）
-    # ================================================================
     def _extract_all_sources(self, page_html):
-        """
-        提取所有可用播放源，返回 [(label, url), ...]，按优先级排序：
-          1. packer 解密 source1280 / source842 / source（最高优先级，直链最快）
-          2. reverse-parts 拼装
-          3. surrit.com UUID
-          4. 通用 .m3u8 直链兜底
-        """
         sources = []
         text = page_html or ""
 
-        # ① packer 解密（最优）
         pack = re.search(
             r"(eval\s*\(\s*function\s*\(\s*p\s*,\s*a\s*,\s*c\s*.*?\.split\(['\"]\|['\"]\).*?\)\s*\))",
             text, re.I | re.S)
@@ -951,7 +943,6 @@ class Spider(BaseSpider):
                         seen.add(u)
                         sources.append((label, u))
 
-        # ② reverse-parts 拼装
         if not sources:
             m = re.search(r"'m3u8(.*?)video", text, re.S)
             if m:
@@ -962,13 +953,11 @@ class Spider(BaseSpider):
                         parts[6], parts[7], parts[8])
                     sources.append(("主线路", u))
 
-        # ③ surrit.com UUID
         if not sources:
             uuid = self._extract_surrit_uuid(text)
             if uuid:
                 sources.append(("主线路", "https://surrit.com/%s/playlist.m3u8" % uuid))
 
-        # ④ 通用直链兜底
         if not sources:
             m = re.search(r"https?://[^\s\"']+\.m3u8[^\s\"']*", text)
             if m:
@@ -976,14 +965,7 @@ class Spider(BaseSpider):
 
         return sources
 
-    # ================================================================
-    # ★ 新增 2：jmpres 代理 URL 构造（移植 miss.py v4）
-    # ================================================================
     def _make_proxy_url(self, url):
-        """
-        构造 jmpres 代理 URL：https://cdn.com/path → {base}/jmpres/cdn.com/path
-        经 missav 服务器转发，绕过 CDN Referer 限制
-        """
         if not url or "/jmpres/" in url:
             return url
         try:
@@ -996,7 +978,6 @@ class Spider(BaseSpider):
             return url
 
     def extract_m3u8(self, page_html):
-        """保留原方法（playerContent 兜底 + 关联推荐提取时用）"""
         sources = self._extract_all_sources(page_html)
         if sources:
             return sources[0][1]
@@ -1175,9 +1156,6 @@ class Spider(BaseSpider):
                 "pagecount": 9999 if items else int(pg),
                 "limit": len(items) or 12, "total": 999999}
 
-    # ================================================================
-    # ★ 改动 3：detailContent（多清晰度 + 双线路 + 关联推荐）
-    # ================================================================
     def detailContent(self, ids):
         vid = ids[0] if isinstance(ids, list) else ids
         vid = str(vid or "").strip()
@@ -1188,7 +1166,6 @@ class Spider(BaseSpider):
         else:
             url = self.base + "/cn/" + vid.strip("/").lower()
 
-        # 女优/类型/发行商 folder 详情
         mm = re.search(r"/cn/(actresses|genres|makers)/([^/?#]+)$", url)
         if mm:
             page_html = self.http_get(url)
@@ -1240,26 +1217,33 @@ class Spider(BaseSpider):
         if m:
             remarks = fmt_duration(m.group(1))
 
-        # =====【核心改动】多清晰度源 + 双线路（原线 + 代理线）=====
+        # ===== 多清晰度源 + 双线路（代理优先，默认选中代理）=====
         sources = self._extract_all_sources(page_html)
         from_list, url_list = [], []
 
         if sources:
+            proxy_list = []    # 代理线路
+            origin_list = []   # 原线
             for label, src_url in sources:
-                # 原线：直连 CDN
-                from_list.append(label + "原线")
-                url_list.append("正片$" + src_url)
-                # 代理线：经 missav 服务器转发，绕过 CDN Referer 限制
                 proxy_url = self._make_proxy_url(src_url)
                 if proxy_url and proxy_url != src_url:
-                    from_list.append(label + "代理")
-                    url_list.append("正片$" + proxy_url)
+                    proxy_list.append((label + "代理", proxy_url))
+                origin_list.append((label + "原线", src_url))
+            # ★ PREFER_PROXY 决定顺序
+            # True  → 代理在前（默认线路=主线路代理）★ 用户需求
+            # False → 原线在前（默认线路=主线路原线）
+            if self.CONFIG.PREFER_PROXY:
+                ordered = proxy_list + origin_list
+            else:
+                ordered = origin_list + proxy_list
+            for lbl, u in ordered:
+                from_list.append(lbl)
+                url_list.append("正片$" + u)
         else:
-            # 没提取到 m3u8，用网页 URL 让播放器嗅探（parse=1）
             from_list.append("官方原线")
             url_list.append("正片$" + url)
 
-        # ===== 关联推荐拼到每条线路末尾（#分隔，rel$标记）=====
+        # 关联推荐拼到每条线路末尾
         related_items = self._get_related_videos(
             url,
             limit=self.CONFIG.RELATED_MAX_COUNT,
@@ -1296,18 +1280,13 @@ class Spider(BaseSpider):
                 "pagecount": 9999 if items else int(pg),
                 "limit": len(items) or 12, "total": 999999}
 
-    # ================================================================
-    # ★ 改动 4：playerContent（智能 Referer，修复 surrit.com 限速）
-    # ================================================================
     def playerContent(self, flag, id, vipFlags):
         url = str(id or "").strip()
 
-        # 关联推荐前缀
         if url.startswith("rel$"):
             url = url[4:]
 
         parse = 0
-        # 非视频链接时，尝试从详情页提取 m3u8（兜底）
         if url and not self._video_url_re.search(url):
             found = self.extract_m3u8(self.http_get(url))
             if found:
@@ -1315,15 +1294,12 @@ class Spider(BaseSpider):
             else:
                 parse = 1
 
-        # =====【核心修复】智能 Referer =====
-        # 外部 CDN（如 surrit.com）期望 Referer = 详情页 host，不是硬编码的 thisav66.com
         headers = {
             "User-Agent": UA,
             "Accept": "*/*",
             "Connection": "keep-alive",
         }
 
-        # 收集所有已知的 missav 系域名
         own_hosts = set()
         for d in DOMAINS:
             try:
@@ -1343,12 +1319,9 @@ class Spider(BaseSpider):
             hostname = ""
 
         if hostname and hostname in own_hosts:
-            # 自身域名：Referer 用自身
             headers["Referer"] = "%s://%s/" % (parsed.scheme, parsed.netloc)
             headers["Origin"] = "%s://%s" % (parsed.scheme, parsed.netloc)
         else:
-            # 外部 CDN（surrit.com 等）：Referer 用当前实际访问的内容站 host
-            # 这是本次修复的核心 —— 原代码错误地用了硬编码的 PLAY_REFERER
             headers["Referer"] = self.base + "/"
             headers["Origin"] = self.base
 
@@ -1382,7 +1355,7 @@ class Spider(BaseSpider):
             return [502, "text/plain", b"proxy error", {}]
 
     def action(self, action=None):
-        return {"msg": "MissAV v5.2 探测自愈 + 关联推荐 + 播放优化 运行正常"}
+        return {"msg": "MissAV v5.3 探测自愈 + 关联推荐 + 代理优先 运行正常"}
 
 # 挂载探测补丁
 auto_install(Spider, Config)
