@@ -70,12 +70,14 @@ class Config:
 
     # PUBLISH_URLS：一级发布页（主锚点）
     PUBLISH_URLS = [
+        "https://www.ncgaqqhuh.cc/",
         "https://www.yobbmdnp.cc/",
     ]
 
     # SECONDARY_PUBLISH_URLS：二级发布页（原 PUBLISH_FALLBACK_AFTER_JUMP 迁移而来）
     SECONDARY_PUBLISH_URLS = [
-        "https://www.51blk5.com/",
+        "https://51blk5.com/",   
+        "https://51blk4.com/",
     ]
 
     FALLBACK_HOST = None
