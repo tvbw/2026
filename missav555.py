@@ -1,11 +1,9 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-miss.py 改造版：接入v3分层探测自愈模板
-适配：导航页面为静态HTML内嵌base64加密json站点列表，重写候选提取逻辑
-原有业务逻辑全部保留：packer解密、列表正则、jmpres中继、urllib网络栈不变
-探测层级：
-SEED_HOSTS(三级直达missav666/888) → PUBLISH_URLS(二级导航 x99dh.cc/99dh.art/99dh.net) → SECONDARY_PUBLISH_URLS(空)
+miss.py
+v3分层自愈 + 导航base64解析 + 播放页关联推荐(最多20条)
+MissAV无nid缓存体系，使用rel$自定义标记实现关联跳转
 """
 import sys
 import os
@@ -550,8 +548,7 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# Spider类：保留全部原始miss业务代码，删除旧 _resolve_nav_sites / _get_active_host
-# baseHost由auto_install注入，defaultHost仅作兜底
+# Spider类：保留全部原始miss业务代码，增加关联推荐函数
 # ==================================================================
 class Spider(SpiderBase):
     def __init__(self):
@@ -580,7 +577,6 @@ class Spider(SpiderBase):
                 self.options = json.loads(extend)
             except Exception:
                 self.options = {}
-        # 探测逻辑交给patched_init(auto_install)接管，此处不再调用旧_get_active_host
         return True
 
     def getName(self):
@@ -592,6 +588,37 @@ class Spider(SpiderBase):
 
     def manualVideoCheck(self):
         return False
+
+    def _get_related_videos(self, detail_url, limit=20):
+        """获取同分类关联推荐，最多返回20条，MissAV无nid，直接完整url作为id"""
+        res_list = []
+        try:
+            parse_o = urlparse(detail_url)
+            path_parts = [p for p in parse_o.path.strip("/").split("/") if p]
+            if len(path_parts)>=3:
+                cat_path = "/" + "/".join(path_parts[:-1]) + "/"
+            else:
+                cat_path = "/dm539/cn/new/"
+
+            req_url = self.baseHost + cat_path
+            resp = self._fetch(req_url)
+            html = resp.get("text","")
+            vod_items = self._parse_vod_list(html)
+            for item in vod_items:
+                item_vid = item.get("vod_id","")
+                if item_vid == detail_url:
+                    continue
+                res_list.append({
+                    "name": item.get("vod_name",""),
+                    "url": item.get("vod_id",""),
+                    "pic": item.get("vod_pic",""),
+                    "remark": item.get("vod_remarks",""),
+                })
+                if len(res_list) >= limit:
+                    break
+        except Exception as e:
+            LOG.debug("关联推荐获取异常 %s", e)
+        return res_list
 
     def _fetch(self, target_url, referer="", check_host=True):
         if not target_url:
@@ -722,13 +749,13 @@ class Spider(SpiderBase):
                 {"type_name": "👑HEYZO", "type_id": "/dm2208642/cn/heyzo"},
                 {"type_name": "♨️东京热", "type_id": "/dm42/cn/tokyohot"},
                 {"type_name": "🔞一本道", "type_id": "/dm5199603/cn/1pondo"},
+                {"type_name": "💎FC2", "type_id": "/dm597/cn/fc2"},
+                {"type_name": "🔓无码流出", "type_id": "/dm817/cn/uncensored-leak"},
                 {"type_name": "🔥最近更新", "type_id": "/dm539/cn/new"},                
                 {"type_name": "⭐今日热门", "type_id": "/dm301/cn/today-hot"},
                 {"type_name": "📊本週热门", "type_id": "/dm170/cn/weekly-hot"},
                 {"type_name": "🏆本月热门", "type_id": "/dm273/cn/monthly-hot"},
-                {"type_name": "💬中文字幕", "type_id": "/dm278/cn/chinese-subtitle"},
-                {"type_name": "🔓无码流出", "type_id": "/dm817/cn/uncensored-leak"},
-                {"type_name": "💎FC2", "type_id": "/dm597/cn/fc2"}
+                {"type_name": "💬中文字幕", "type_id": "/dm278/cn/chinese-subtitle"}
             ]
         }
         if filter:
@@ -810,14 +837,27 @@ class Spider(SpiderBase):
         if not from_list:
             from_list.append("官方原线")
             url_list.append("正片$%s" % target_url)
+
+        # ============ 获取最多20条同分类关联推荐 ============
+        related_items = self._get_related_videos(target_url, limit=20)
+        rel_sub_list = []
+        for idx, ri in enumerate(related_items):
+            label = f"【推荐{idx+1}】{ri.get('remark','')} {ri.get('name','')}"
+            rel_sub_list.append(f"{label}$rel${ri.get('url','')}")
+        if len(rel_sub_list) > 0:
+            from_list.append("🔗相关推荐")
+            url_list.append("#".join(rel_sub_list))
+        # ====================================================
+
         play_from = "$$$".join(from_list)
         play_url = "$$$".join(url_list)
         intro_desc = (
             "【🦋 官方交流群: %s】\n"
             "━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n"
             "【当前接入节点】: %s (动态自愈引擎已就绪)\n"
-            "影片标题：%s"
-        ) % (self.tgGroup, self.baseHost, vod_name)
+            "影片标题：%s\n"
+            "关联推荐数量：%d条"
+        ) % (self.tgGroup, self.baseHost, vod_name, len(related_items))
         escaped_desc = intro_desc.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
         return {
             "list": [{
@@ -840,6 +880,15 @@ class Spider(SpiderBase):
             "Referer": self.baseHost + "/",
             "Accept": "*/*"
         }
+        # 识别关联标记rel$，跳转至详情页
+        if play_url.startswith("rel$"):
+            real_detail_url = play_url[4:]
+            return {
+                "parse":1,
+                "jx":0,
+                "url": real_detail_url,
+                "header": headers
+            }
         is_page = not play_url.endswith(".m3u8") and not play_url.endswith(".mp4")
         return {
             "parse": 1 if is_page else 0,
@@ -851,6 +900,7 @@ class Spider(SpiderBase):
     def searchContent(self, key, quick, pg="1"):
         page_int = int(pg) if str(pg).isdigit() else 1
         encoded_key = urllib.parse.quote(key)
+
         if page_int > 1:
             search_url = "%s/cn/search/%s?page=%d" % (self.baseHost, encoded_key, page_int)
         else:
