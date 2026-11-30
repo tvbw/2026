@@ -3,6 +3,7 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -100,6 +101,17 @@
         "type": "rect",
         "ratio": 1.65
       }
+    },
+    {
+      "key": "🍁5x5x-2",
+      "name": "❤️5x5xTV【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/5x5x.py"
     },
     {
       "key": "FULLHD1",
