@@ -116,11 +116,46 @@ class Spider(SpiderBase):
     # =====================================================================
     # 模块二：主页与分类模块 (OK影视特供版)
     # =====================================================================
-    def homeContent(self, filter):
-        classes = [{"type_name": v, "type_id": k} for k, v in zip(self.categoryRoutes.keys(), [
-            ""新作上市", "无码流出","加勒比", "加勒比PR", "HEYZO","东京热", "一本道", "天然素人", "熟女俱乐部", "最近更新",  "今日热门", "本周热门", "本月热门",中文字幕", "女优一览", "女优排行", "全部类型", "全部发行商", "VR 专区", "FC2", "Gachinco","SIRO",                 "LUXU", "GANA", "S-CUTE", "PRESTIGE", "ARA", "顽皮4610", "顽皮0930","麻豆传媒", "TWAV", "Furuke", "人妻斩", "XXX-AV"
-        ])]
-        return {"class": classes, "filters": {}}
+def homeContent(self, filter):
+    # 显示顺序 = 这里的顺序，key 必须存在于 categoryRoutes 中
+    ordered = [
+        ("new",              "新作上市"),
+        ("uncensored_leak",  "无码流出"),
+        ("caribbeancom",     "加勒比"),
+        ("caribbeancompr",   "加勒比PR"),
+        ("heyzo",            "HEYZO"),
+        ("tokyohot",         "东京热"),
+        ("1pondo",           "一本道"),
+        ("10musume",         "天然素人"),
+        ("pacopacomama",     "熟女俱乐部"),
+        ("release",          "最近更新"),
+        ("today_hot",        "今日热门"),
+        ("weekly_hot",       "本周热门"),
+        ("monthly_hot",      "本月热门"),
+        ("chinese_subtitle", "中文字幕"),
+        ("actresses",        "女优一览"),
+        ("actresses_ranking","女优排行"),
+        ("genres",           "全部类型"),
+        ("makers",           "全部发行商"),
+        ("vr",               "VR 专区"),
+        ("fc2",              "FC2"),
+        ("gachinco",         "Gachinco"),
+        ("siro",             "SIRO"),
+        ("luxu",             "LUXU"),
+        ("gana",             "GANA"),
+        ("scute",            "S-CUTE"),
+        ("maan",             "PRESTIGE"),
+        ("ara",              "ARA"),
+        ("naughty4610",      "顽皮4610"),
+        ("naughty0930",      "顽皮0930"),
+        ("madou",            "麻豆传媒"),
+        ("twav",             "TWAV"),
+        ("furuke",           "Furuke"),
+        ("marriedslash",     "人妻斩"),
+        ("xxxav",            "XXX-AV"),
+    ]
+    classes = [{"type_name": name, "type_id": key} for key, name in ordered]
+    return {"class": classes, "filters": {}}
 
     def homeVideoContent(self): return {"list": []}
 
