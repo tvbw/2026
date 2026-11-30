@@ -25,82 +25,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
-      "key": "香蕉4区test",
-      "name": "🔞️香蕉4区test【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
-      "key": "香蕉5区test",
-      "name": "🔞️香蕉5区test【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
-      "key": "missav555",
-      "name": "5❤️missav555【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
-    },
-    {
-      "key": "missav666",
-      "name": "5❤️missav666【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
- },
-    {
-
-      "key": "香蕉9合2",
-      "name": "❤️香蕉9合1【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he2.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he2.py"
-    },
-    {
-      "key": "madou8",
-      "name": "麻豆吧｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/madouba.py"
-    },
-    {
       "key": "51吃瓜导航直达版",
       "name": "❤️51吃瓜导航自愈版｜🔞",
       "type": 3,
@@ -136,16 +60,83 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-
-      "key": "香蕉9合1最终优化版",
-      "name": "❤️香蕉9合1全目录【🔞】",
+      "key": "香蕉4区test",
+      "name": "🔞️香蕉4区test【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he1最终优化版全目录版本.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "连播18AV",
+      "name": "❤️连播18AV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
+    },
+    {
+      "key": "csp_xbpq_禁片天堂",
+      "name": "❤️禁片天堂【🔞】",
+      "type": 3,
+      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
+      "playerType": 2,
+      "api": "csp_XBPQ",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/jptt1.json",
+      "style": {
+        "type": "rect",
+        "ratio": 1.65
+      }
+    },
+    {
+      "key": "Missav(2)",
+      "name": "❤️Missav目录",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/10hd/Missav%EF%BC%88%E5%85%8D%E7%BF%BB%EF%BC%89%20(2).py"
+    },
+    {
+      "key": "香蕉5区test",
+      "name": "🔞️香蕉5区test【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "missav555",
+      "name": "5❤️missav555【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
     },
     {
       "key": "csp_xbpq_s直播【🔞】",
@@ -190,44 +181,7 @@
       "changeable": 1
     },
     {
-      "key": "连播18AV",
-      "name": "❤️连播18AV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
-    },
-    {
-      "key": "csp_xbpq_禁片天堂",
-      "name": "❤️禁片天堂【🔞】",
-      "type": 3,
-      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
-      "playerType": 2,
-      "api": "csp_XBPQ",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/jptt.json",
-      "style": {
-        "type": "rect",
-        "ratio": 1.65
-      }
-    },
-    {
-      "key": "Missav(2)",
-      "name": "❤️Missav目录",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/Missav%EF%BC%88%E5%85%8D%E7%BF%BB%EF%BC%89%20(2).py"
-    },
-    {
+
       "key": "91大赛",
       "name": "❤️91大赛｜🔞",
       "type": 3,
@@ -305,7 +259,17 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
     },
     {
-
+      "key": "91JAV最终版",
+      "name": "❤️91JAV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
+    },
+    {
       "key": "香蕉1区",
       "name": "5❤️香蕉1区【🔞】",
       "type": 3,
@@ -396,17 +360,7 @@
       "filterable": 1
     },
     {
-      "key": "91JAV最终版",
-      "name": "❤️91JAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
-    },
-    {
+
       "key": "fulleroticmovies",
       "name": "经典世界sex电影｜🔞",
       "type": 3,
@@ -418,7 +372,51 @@
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/fulleroticmovies.py"
     },
     {
-
+      "key": "missav666",
+      "name": "5❤️missav666【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
+ },
+    {
+      "key": "香蕉9合1最终优化版",
+      "name": "❤️香蕉9合1全目录【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he1最终优化版全目录版本.py"
+    },
+    {
+      "key": "香蕉9合2",
+      "name": "❤️香蕉9合1【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he2.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9he2.py"
+    },
+    {
+      "key": "madou8",
+      "name": "麻豆吧｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/madouba.py"
+    },
+    {
       "key": "暗香阁",
       "name": "暗香阁.py｜🔞",
       "type": 3,
