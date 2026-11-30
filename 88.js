@@ -102,15 +102,15 @@
       }
     },
     {
-      "key": "Missav(2)",
-      "name": "❤️Missav目录",
+      "key": "MissavVip",
+      "name": "❤️MissavVip",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/Missav%EF%BC%88%E5%85%8D%E7%BF%BB%EF%BC%89%20(2).py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/MissavVip.py"
     },
     {
       "key": "香蕉5区test",
