@@ -4,6 +4,7 @@ import re
 import time
 import requests
 from urllib.parse import quote
+from requests.adapters import HTTPAdapter
 
 sys.path.append('..')
 try:
@@ -18,11 +19,11 @@ except ImportError:
             return r
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120.0.0.0 Safari/537.36"
-HOSTS = ["https://www.fullhd.to/zh/", "https://www.fullhd.to/"]
+HOSTS = ["https://www.fullhd.to", "https://www.fullhd.xxx"]
 HOST = HOSTS[0]
 _CATS = None
 _SKIP = {'vr-virtual-reality', 'danish', 'iranian', 'shemale-3p', 'shemale-fuck', 'partner-show', 'shemale-threesome', 'chinese'}
-_PINFO_TTL = 900  # 15 分钟内复用缓存的播放地址，避免重复抓取
+_PINFO_TTL = 900  # 15 分钟内复用缓存，播放秒开
 
 
 class Spider(Spider):
@@ -49,6 +50,20 @@ class Spider(Spider):
             except:
                 pass
         HOST = HOSTS[0]
+
+    def _get_session(self):
+        if self._sess is None:
+            s = requests.Session()
+            adapter = HTTPAdapter(pool_connections=10, pool_maxsize=10, max_retries=1)
+            s.mount('http://', adapter)
+            s.mount('https://', adapter)
+            s.headers.update({
+                "User-Agent": UA,
+                "Referer": HOST + "/",
+                "Accept-Language": "zh-CN,zh;q=0.9",
+            })
+            self._sess = s
+        return self._sess
 
     def _cats(self):
         global _CATS
@@ -108,8 +123,9 @@ class Spider(Spider):
         except:
             return {"page": pn, "pagecount": 1, "limit": 24, "total": 0, "list": []}
 
+    # ---------- 画质过滤 ----------
     def _filter_sources(self, srcs):
-        """只保留 720p / 1080p（2160p 视作 1080p），720p 排第一。"""
+        """只保留 720p / 1080p（2160p 视作 1080p），720p 排第一（默认播放）。"""
         out, seen = [], set()
         for u, l in srcs:
             nl = (l or '').strip().lower()
@@ -122,6 +138,19 @@ class Spider(Spider):
         out.sort(key=lambda x: 0 if x[1] == '720p' else 1)
         return out
 
+    def _resolve_head(self, url):
+        """对默认播放源做一次轻量 HEAD，跟随 302 拿最终 CDN 地址；失败就用原 URL。"""
+        if not url or not url.startswith('http'):
+            return url
+        try:
+            r = self._get_session().head(url, timeout=2, allow_redirects=True)
+            if r.status_code in (200, 206) and r.url:
+                return r.url
+        except Exception:
+            pass
+        return url
+
+    # ---------- 详情页 ----------
     def detailContent(self, ids):
         vid = str(ids[0] if isinstance(ids, list) else ids)
         m = re.search(r'(\d+)', vid)
@@ -129,10 +158,8 @@ class Spider(Spider):
             return {"list": []}
         vid = m.group(1)
         try:
-            if self._sess is None:
-                self._sess = requests.Session()
-                self._sess.headers.update({"User-Agent": UA, "Referer": HOST + "/"})
-            r = self._sess.get(f"{HOST}/zh/videos/{vid}/x/", timeout=20000)
+            s = self._get_session()
+            r = s.get(f"{HOST}/zh/videos/{vid}/x/", timeout=20000)
             h = r.text if hasattr(r, 'text') else str(r)
         except:
             return {"list": []}
@@ -143,7 +170,13 @@ class Spider(Spider):
         if not srcs:
             return {"list": []}
 
-        ck = '; '.join(f"{k}={v}" for k, v in self._sess.cookies.items())
+        # 预解析默认源（720p），点击播放时无需再发任何网络请求 → 秒开
+        try:
+            srcs[0] = (self._resolve_head(srcs[0][0]), srcs[0][1])
+        except Exception:
+            pass
+
+        ck = '; '.join(f"{k}={v}" for k, v in s.cookies.items())
         self._pinfo = (vid, srcs, ck, time.time())
 
         h1 = re.search(r'<h1[^>]*>(.*?)</h1>', h, re.S)
@@ -190,6 +223,18 @@ class Spider(Spider):
         except:
             return {"list": []}
 
+    # ---------- 播放 ----------
+    def _make_play(self, pinfo, flag):
+        hdr = {"Referer": HOST + "/", "User-Agent": UA}
+        if pinfo[2]:
+            hdr["Cookie"] = pinfo[2]
+        for su, lab in pinfo[1]:
+            if lab == flag:
+                return {"parse": 0, "url": su, "header": hdr}
+        if pinfo[1]:
+            return {"parse": 0, "url": pinfo[1][0][0], "header": hdr}
+        return {"url": ""}
+
     def playerContent(self, flag, id, vipFlags=None):
         u = str(id) if id else str(flag)
         if not u.startswith('http'):
@@ -197,39 +242,28 @@ class Spider(Spider):
         m = re.search(r'/(\d+)_\d+m\.mp4', u) or re.search(r'/zh/videos/(\d+)/', u)
         vid = m.group(1) if m else ''
 
-        # 快速路径：15 分钟内直接复用详情页抓到的地址，跳过重新抓取
+        # 快速路径：15 分钟内命中缓存，直接用预解析好的地址，零网络请求
         pinfo = self._pinfo
         if pinfo and pinfo[0] == vid and pinfo[3] and (time.time() - pinfo[3]) < _PINFO_TTL:
-            hdr = {"Referer": HOST + "/"}
-            if pinfo[2]:
-                hdr["Cookie"] = pinfo[2]
-            for su, lab in pinfo[1]:
-                if lab == flag:
-                    return {"parse": 0, "url": su, "header": hdr}
-            if pinfo[1]:
-                return {"parse": 0, "url": pinfo[1][0][0], "header": hdr}
+            return self._make_play(pinfo, flag)
 
-        # 慢速路径：缓存过期/无缓存时刷新
+        # 慢速路径：缓存过期/无缓存时刷新（罕见）
         try:
-            if self._sess is None:
-                self._sess = requests.Session()
-                self._sess.headers.update({"User-Agent": UA, "Referer": HOST + "/"})
-            r = self._sess.get(f"{HOST}/zh/videos/{vid}/x/", timeout=15000)
+            s = self._get_session()
+            r = s.get(f"{HOST}/zh/videos/{vid}/x/", timeout=15000)
             h = r.text if hasattr(r, 'text') else str(r)
             srcs = self._filter_sources(
                 re.findall(r"<source src='([^']+)'[^>]*label=\"([^\"]+)\"", h)
             )
             if srcs:
-                ck = '; '.join(f"{k}={v}" for k, v in self._sess.cookies.items())
+                try:
+                    srcs[0] = (self._resolve_head(srcs[0][0]), srcs[0][1])
+                except Exception:
+                    pass
+                ck = '; '.join(f"{k}={v}" for k, v in s.cookies.items())
                 self._pinfo = (vid, srcs, ck, time.time())
-                hdr = {"Referer": HOST + "/"}
-                if ck:
-                    hdr["Cookie"] = ck
-                for su, lab in srcs:
-                    if lab == flag:
-                        return {"parse": 0, "url": su, "header": hdr}
-                return {"parse": 0, "url": srcs[0][0], "header": hdr}
-        except:
+                return self._make_play(self._pinfo, flag)
+        except Exception:
             pass
         return {"url": u}
 
