@@ -103,15 +103,83 @@
       }
     },
     {
-      "key": "🍁5x5x-2",
-      "name": "❤️5x5xTV【🔞】",
+      "key": "MissavVip",
+      "name": "❤️MissavVip【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/5x5x.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/MissavVip.py"
+    },
+    {
+      "key": "missav555",
+      "name": "5❤️missav555【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+    },
+    {
+      "key": "csp_XYQHiker_javffm",
+      "name": "4❤️JAVFFM【🔞】",
+      "type": 3,
+      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
+      "api": "csp_XYQHiker",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/javffm1.json",
+      "style": {
+        "type": "rect",
+        "ratio": 1.6
+      }
+    },
+    {
+      "key": "溏心次元",
+      "name": "4❤️溏心次元｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/溏心次元🔞.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/溏心次元🔞.py"
+    },
+    {
+      "key": "白嫖之王-封面修复第二版",
+      "name": "❤️白嫖之王【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/白嫖之王-封面修复第二版.py"
+    },
+    {
+      "key": "柳州丈母 (2)",
+      "name": "4🍓柳州风情｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
+    },
+    {
+      "key": "番号",
+      "name": "🔞番号资源",
+      "type": 1,
+      "api": "http://fhapiby.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
     },
     {
       "key": "FULLHD1",
@@ -125,17 +193,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Fullhd.py"
     },
     {
-      "key": "MissavVip",
-      "name": "❤️MissavVip【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/MissavVip.py"
-    },
-    {
+
       "key": "香蕉5区test",
       "name": "🔞️香蕉5区test【🔞】",
       "type": 3,
@@ -151,15 +209,29 @@
       "filterable": 1
     },
     {
-      "key": "missav555",
-      "name": "5❤️missav555【🔞】",
+
+
+      "key": "91JAV最终版",
+      "name": "❤️91JAV",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
+    },
+    {
+      "key": "ss采集聚合",
+      "name": "5❤️ss采集聚合｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
     },
     {
       "key": "csp_xbpq_s直播【🔞】",
@@ -282,17 +354,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
     },
     {
-      "key": "91JAV最终版",
-      "name": "❤️91JAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
-    },
-    {
+
       "key": "香蕉1区",
       "name": "5❤️香蕉1区【🔞】",
       "type": 3,
@@ -405,6 +467,17 @@
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
  },
+    {
+      "key": "🍁5x5x-2",
+      "name": "❤️5x5xTV【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/5x5x.py"
+    },
     {
       "key": "香蕉9合1最终优化版",
       "name": "❤️香蕉9合1全目录【🔞】",
@@ -608,21 +681,7 @@
       "changeable": 1
     },
     {
-      "key": "csp_XYQHiker_javffm",
-      "name": "4❤️JAVFFM【🔞】",
-      "type": 3,
-      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
-      "api": "csp_XYQHiker",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/javffm1.json",
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
-    },
-    {
+
       "key": "🍁采花大盗",
       "name": "🍁采花大盗",
       "type": 3,
@@ -645,18 +704,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/爆色.py"
     },
     {
-      "key": "溏心次元",
-      "name": "4❤️溏心次元｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/溏心次元🔞.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/溏心次元🔞.py"
-    },
-    {
+
       "key": "ss直播3",
       "name": "❤️国货【🔞直播】-3",
       "type": 3,
@@ -794,18 +842,7 @@
       "api": "http://pglblb.test.upcdn.net/2026py/18av.py"
     },
     {
-      "key": "爆色",
-      "name": "5❤️ss采集聚合1｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
-    },
-    {
+
       "key": "sweetpornos+详情页翻译",
       "name": "❤️sweetpornos【🔞】",
       "type": 3,
@@ -930,17 +967,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/duanju202610.js"
     },
     {
-      "key": "白嫖之王-封面修复第二版",
-      "name": "❤️白嫖之王【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/白嫖之王-封面修复第二版.py"
-    },
-    {
+
       "key": "🔞杏吧资源",
       "name": "🔞杏吧资源",
       "type": 1,
@@ -955,14 +982,7 @@
       "api": "https://json.xingba222.com/api.php/provide/vod/"
     },
     {
-      "key": "番号",
-      "name": "🔞番号资源",
-      "type": 1,
-      "api": "http://fhapiby.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
+
       "key": "lbzy",
       "name": "🔞乐播资源",
       "type": 1,
@@ -1163,17 +1183,7 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/快感研究所.py"
     },
     {
-      "key": "柳州丈母 (2)",
-      "name": "4🍓柳州风情｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
-    },
-    {
+
       "key": "夜色.py",
       "name": "4❤️夜色【🔞】",
       "type": 3,
