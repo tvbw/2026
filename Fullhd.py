@@ -10,39 +10,55 @@ from Crypto.Cipher import ARC4
 from Crypto.Util.Padding import unpad
 import binascii
 import time
+from requests.adapters import HTTPAdapter
+from urllib3.util.retry import Retry
+
 sys.path.append('..')
 xurl = "https://www.fullhd.to"
 headerx = {
     'User-Agent': 'Mozilla/5.0 (Windows NT 6.1; WOW64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/50.0.2661.87 Safari/537.36',
     'Accept': 'text/html,application/xhtml+xml,application/xml;q=0.9,image/webp,*/*;q=0.8',
     'Accept-Language': 'zh-CN,zh;q=0.9',
-    'Referer': xurl + '/',
-          }
+    'Referer': 'https://www.fullhd.to/',
+}
 pm = ''
-_PINFO_TTL = 900  # 15分钟缓存
-# 网络超时优化，缩短等待，避免卡死
-_FETCH_TIMEOUT_HTML = 8
-_FETCH_TIMEOUT_HEAD = 1.8
+
+# -------------------------- 全局配置参数 --------------------------
+_PINFO_TTL = 900        # 视频源缓存15分钟
+_LIST_CACHE_TTL = 120   # 首页/列表缓存2分钟
+_HTML_TIMEOUT = 8
+_HEAD_TIMEOUT = 1.8
+# urllib3 重试策略：4xx不重试；5xx/超时/连接错误重试，指数退避
+_RETRY_STRATEGY = Retry(
+    total=2,
+    backoff_factor=0.4,
+    status_forcelist=[500, 502, 503, 504],
+    allowed_methods=["GET", "HEAD"],
+    raise_on_status=False
+)
 
 class Spider(Spider):
     global xurl
     global headerx
+
     def getName(self):
         return "首页"
+
     def init(self, extend):
-        self._pinfo = None
-        # 持久session，复用TCP连接，大幅减少握手延迟
         self._sess = None
+        self._pinfo = None  # 视频播放源缓存 (vid_num, src_list, cookies_str, timestamp)
+        # 首页、分类列表内存缓存 key:url -> (resp_text, expire_time)
+        self._list_cache = {}
         pass
 
+    # ========== 连接层：带重试、连接池复用session ==========
     def _get_session(self):
         if self._sess is None:
             sess = requests.Session()
-            # http连接池复用，减少tcp握手
-            adapter = requests.adapters.HTTPAdapter(
-                pool_connections=8,
-                pool_maxsize=8,
-                max_retries=0
+            adapter = HTTPAdapter(
+                pool_connections=10,
+                pool_maxsize=10,
+                max_retries=_RETRY_STRATEGY
             )
             sess.mount("http://", adapter)
             sess.mount("https://", adapter)
@@ -50,37 +66,51 @@ class Spider(Spider):
             self._sess = sess
         return self._sess
 
-    # ========== 画质过滤 ==========
+    # ========== 缓存工具：列表页缓存读取/写入 ==========
+    def _cache_get(self, cache_key):
+        item = self._list_cache.get(cache_key)
+        if not item:
+            return None
+        text, expire_ts = item
+        if time.time() > expire_ts:
+            del self._list_cache[cache_key]
+            return None
+        return text
+
+    def _cache_set(self, cache_key, text):
+        expire = time.time() + _LIST_CACHE_TTL
+        self._list_cache[cache_key] = (text, expire)
+
+    # ========== 11.py移植画质过滤逻辑 ==========
     def _filter_sources(self, srcs):
-        """只保留 720p / 1080p（2160p 视作 1080p），720p排第一默认播放。"""
+        """只保留720p/1080p；2160p视作1080p；720p排在首位默认播放"""
         out, seen = [], set()
         for u, l in srcs:
-            nl = (l or '').strip().lower()
-            if nl == '2160p':
-                nl = '1080p'
-            if nl not in ('720p', '1080p') or nl in seen:
+            nl = (l or "").strip().lower()
+            if nl == "2160p":
+                nl = "1080p"
+            if nl not in ("720p", "1080p") or nl in seen:
                 continue
             seen.add(nl)
             out.append((u, nl))
-        out.sort(key=lambda x: 0 if x[1] == '720p' else 1)
+        out.sort(key=lambda x: 0 if x[1] == "720p" else 1)
         return out
 
     def _resolve_head(self, url):
-        """轻量HEAD；超时直接返回原url，不要阻塞起播！【关键优化：失败立刻放弃，不等待】"""
-        if not url or not url.startswith('http'):
+        """预解析302跳转地址；超时直接返回原url，不阻塞起播；使用session复用连接"""
+        if not url or not url.startswith("http"):
             return url
         sess = self._get_session()
         try:
-            r = sess.head(url, timeout=_FETCH_TIMEOUT_HEAD, allow_redirects=True)
-            if r.status_code in (200,206) and r.url:
+            r = sess.head(url, timeout=_HEAD_TIMEOUT, allow_redirects=True)
+            if r.status_code in (200, 206) and r.url:
                 return r.url
         except Exception:
-            # HEAD超时/失败直接返回原始地址，播放器自己处理重定向，不卡住起播
             pass
         return url
 
     def _make_play(self, pinfo, flag):
-        """组装播放返回；直接把cookie丢header，播放器直接请求，不再额外网络IO"""
+        """组装播放器返回数据；缓存命中时0网络IO"""
         hdr = headerx.copy()
         ck = pinfo[2]
         if ck:
@@ -91,13 +121,15 @@ class Spider(Spider):
         if pinfo[1]:
             return {"parse": 0, "url": pinfo[1][0][0], "header": hdr}
         return {"url": ""}
-    # ========== 移植结束 ==========
 
     def isVideoFormat(self, url):
         pass
+
     def manualVideoCheck(self):
         pass
+
     def extract_middle_text(self, text, start_str, end_str, pl, start_index1: str = '', end_index2: str = ''):
+        # 【完全保留原始代码，不做修改，防止解析逻辑错乱页面空白】
         if pl == 3:
             plx = []
             while True:
@@ -156,6 +188,7 @@ class Spider(Spider):
                 return jg
 
     def homeContent(self, filter):
+        # 分类静态数据，完全原样保留
         result = {}
         result = {"class": [
        {"type_id": "latest-updates", "type_name": "新"},
@@ -260,58 +293,61 @@ class Spider(Spider):
         {"type_id": "categories/thong", "type_name": "Thong🌠"},
         {"type_id": "categories/stockings", "type_name": "Stockings🌠"},
         {"type_id": "categories/pantyhose", "type_name": "Pantyhose🌠"}
-                            ],
-                 }
+        ], }
         return result
+
     def homeVideoContent(self):
         videos = []
-        try:
-            sess = self._get_session()
-            detail = sess.get(url=xurl, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
-            detail.encoding = "utf-8"
-            res = detail.text
-            doc = BeautifulSoup(res, "lxml")
-            sections = {
-                "latest-updates": "最新视频",
-                "top-rated": "最佳视频",
-                "most-popular": "热门影片"
-            }
-
-            for section_id, section_name in sections.items():
-                section = doc.find('div', id=f"list_videos_videos_watched_right_now_items")
-                if not section:
+        cache_key = f"home:{xurl}"
+        html = self._cache_get(cache_key)
+        sess = self._get_session()
+        if html is None:
+            try:
+                resp = sess.get(url=xurl, timeout=_HTML_TIMEOUT)
+                resp.encoding = "utf-8"
+                html = resp.text
+                self._cache_set(cache_key, html)
+            except Exception:
+                return {'list': []}
+        # 解析层优化：lxml + css select，减少重复find_all遍历
+        doc = BeautifulSoup(html, "lxml")
+        sections = {
+            "latest-updates": "最新视频",
+            "top-rated": "最佳视频",
+            "most-popular": "热门影片"
+        }
+        for _, section_name in sections.items():
+            section = doc.select_one('#list_videos_videos_watched_right_now_items')
+            if not section:
+                continue
+            item_nodes = section.select('div.item')
+            for vod in item_nodes:
+                a_tag = vod.select_one('a')
+                if not a_tag:
                     continue
+                name = a_tag.get("title", section_name).strip()
+                href = a_tag.get("href", "")
+                pic = ""
+                img_lazy = vod.select_one('img.lazyload')
+                if img_lazy and img_lazy.get("data-src"):
+                    pic = img_lazy["data-src"]
+                if not pic:
+                    img_thumb = vod.select_one('img.thumb_img')
+                    if img_thumb and img_thumb.get("src"):
+                        pic = img_thumb["src"]
+                if pic and not pic.startswith("http"):
+                    pic = xurl + pic
+                dur_span = vod.select_one('span.duration')
+                remark = dur_span.get_text(strip=True) if dur_span else ""
+                video = {
+                    "vod_id": href,
+                    "vod_name": name,
+                    "vod_pic": pic,
+                    "vod_remarks": remark
+                }
+                videos.append(video)
+        return {'list': videos}
 
-                vods = section.find_all('div', class_="item")
-                for vod in vods:
-                    names = vod.find_all('a')
-                    name = names[0]['title'] if names and 'title' in names[0].attrs else section_name
-                    ids = vod.find_all('a')
-                    id = ids[0]['href'] if ids else ""
-                    pic = ""
-                    pics = vod.find('img', class_="lazyload")
-                    if pics and pics.get('data-src'):
-                        pic = pics['data-src']
-                    if not pic:
-                        pics = vod.find('img', class_="thumb_img")
-                        if pics and pics.get('src'):
-                            pic = pics['src']
-
-                    if pic and 'http' not in pic:
-                        pic = xurl + pic
-                    remarks = vod.find('span', class_="duration")
-                    remark = remarks.text.strip() if remarks else ""
-                    video = {
-                        "vod_id": id,
-                        "vod_name": name,
-                        "vod_pic": pic,
-                        "vod_remarks": remark
-                    }
-                    videos.append(video)
-            result = {'list': videos}
-            return result
-        except Exception as e:
-            return {'list': []}
     def categoryContent(self, cid, pg, filter, ext):
         result = {}
         videos = []
@@ -320,40 +356,44 @@ class Spider(Spider):
                 url = f'{xurl}/{cid}/{pg}/'
             else:
                 url = f'{xurl}/{cid}/'
+            cache_key = f"cat:{url}"
+            html = self._cache_get(cache_key)
             sess = self._get_session()
-            detail = sess.get(url=url, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
-            detail.encoding = "utf-8"
-            res = detail.text
-            doc = BeautifulSoup(res, "lxml")
-            section = doc.find('div', class_="list-videos")
+            if html is None:
+                resp = sess.get(url=url, timeout=_HTML_TIMEOUT)
+                resp.encoding = "utf-8"
+                html = resp.text
+                self._cache_set(cache_key, html)
+            doc = BeautifulSoup(html, "lxml")
+            section = doc.select_one('div.list-videos')
             if section:
-                vods = section.find_all('div', class_="item")
-                for vod in vods:
-                    names = vod.find_all('a')
-                    name = names[0]['title'] if names and 'title' in names[0].attrs else ""
-                    ids = vod.find_all('a')
-                    id = ids[0]['href'] if ids else ""
+                item_nodes = section.select('div.item')
+                for vod in item_nodes:
+                    a_tag = vod.select_one('a')
+                    if not a_tag:
+                        continue
+                    name = a_tag.get("title", "").strip()
+                    href = a_tag.get("href", "")
                     pic = ""
-                    pics = vod.find('img', class_="lazyload")
-                    if pics and pics.get('data-src'):
-                        pic = pics['data-src']
+                    img_lazy = vod.select_one('img.lazyload')
+                    if img_lazy and img_lazy.get("data-src"):
+                        pic = img_lazy["data-src"]
                     if not pic:
-                        pics = vod.find('img', class_="thumb_img")
-                        if pics and pics.get('src'):
-                            pic = pics['src']
-
-                    if pic and 'http' not in pic:
+                        img_thumb = vod.select_one('img.thumb_img')
+                        if img_thumb and img_thumb.get("src"):
+                            pic = img_thumb["src"]
+                    if pic and not pic.startswith("http"):
                         pic = xurl + pic
-                    remarks = vod.find('span', class_="duration")
-                    remark = remarks.text.strip() if remarks else ""
+                    dur_span = vod.select_one('span.duration')
+                    remark = dur_span.get_text(strip=True) if dur_span else ""
                     video = {
-                        "vod_id": id,
+                        "vod_id": href,
                         "vod_name": name,
                         "vod_pic": pic,
                         "vod_remarks": remark
                     }
                     videos.append(video)
-        except Exception as e:
+        except Exception:
             pass
         result = {
             'list': videos,
@@ -373,16 +413,16 @@ class Spider(Spider):
             did = xurl + did
         sess = self._get_session()
         try:
-            res1 = sess.get(url=did, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
+            res1 = sess.get(url=did, timeout=_HTML_TIMEOUT)
             res1.encoding = "utf-8"
-            res = res1.text
+            res_html = res1.text
         except Exception:
-            return {"list":[]}
+            return {"list": []}
 
-        srcs_raw = re.findall(r"<source src='([^']+)'[^>]*label=\"([^\"]+)\"", res)
+        # 提取多清晰度源
+        srcs_raw = re.findall(r"<source src='([^']+)'[^>]*label=\"([^\"]+)\"", res_html)
         srcs = self._filter_sources(srcs_raw)
         if srcs:
-            # 仅对720p源做head预解析，其余清晰度不做，减少请求
             try:
                 srcs[0] = (self._resolve_head(srcs[0][0]), srcs[0][1])
             except Exception:
@@ -390,19 +430,17 @@ class Spider(Spider):
         ck = '; '.join(f"{k}={v}" for k, v in res1.cookies.items())
         mvid = re.search(r'/videos/(\d+)/', did)
         vid_num = mvid.group(1) if mvid else ""
-        # ✅修复BUG：缓存key使用数字vid，和playerContent解析出来vid保持一致，缓存真正生效！
         self._pinfo = (vid_num, srcs, ck, time.time())
 
-        content = '👉' + self.extract_middle_text(res,'<h1>','</h1>', 0)
-        yanuan = self.extract_middle_text(res, '<span>Pornstars:</span>','</div>',1, 'href=".*?">(.*?)</a>')
-
+        # 【下面这部分完全沿用原始解析逻辑，不改动】
+        content = '👉' + self.extract_middle_text(res_html, '<h1>', '</h1>', 0)
+        yanuan = self.extract_middle_text(res_html, '<span>Pornstars:</span>', '</div>', 1, 'href=".*?">(.*?)</a>')
         if srcs:
             vod_play_from = "$$$".join(l for _, l in srcs)
             vod_play_url = "$$$".join(f"第1集${u}" for u, _ in srcs)
         else:
             vod_play_from = '老僧酿酒'
             vod_play_url = did
-
         videos.append({
             "vod_id": did,
             "vod_actor": yanuan,
@@ -410,7 +448,7 @@ class Spider(Spider):
             "vod_content": content,
             "vod_play_from": vod_play_from,
             "vod_play_url": vod_play_url
-                     })
+        })
         result['list'] = videos
         return result
 
@@ -419,16 +457,16 @@ class Spider(Spider):
         m = re.search(r'/videos/(\d+)/', u)
         vid = m.group(1) if m else ''
         pinfo = self._pinfo
-        # 快速缓存路径，命中直接返回，0网络请求！
+        # 缓存快速路径，命中直接返回，无网络请求
         if pinfo and pinfo[0] == vid and pinfo[3] and (time.time() - pinfo[3]) < _PINFO_TTL:
             return self._make_play(pinfo, flag)
 
-        # 缓存失效才重新拉页面
+        # 缓存过期，重新解析详情页
         try:
             if not u.startswith('http'):
-                return {"url":""}
+                return {"url": ""}
             sess = self._get_session()
-            resp = sess.get(u, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
+            resp = sess.get(u, timeout=_HTML_TIMEOUT)
             htm = resp.text
             srcs_raw = re.findall(r"<source src='([^']+)'[^>]*label=\"([^\"]+)\"", htm)
             srcs = self._filter_sources(srcs_raw)
@@ -443,31 +481,35 @@ class Spider(Spider):
         except Exception:
             pass
 
-        # --------------------------
-        # 兜底旧逻辑【重点优化：移除连续两次HEAD重定向探测，直接返回原始src，交给播放器处理302】
-        # 原来两次HEAD是起播慢最大元凶，现在直接拿src返回，播放器内核自己follow跳转
-        # --------------------------
+        # ===================== 【原始兜底逻辑完整保留，原样不动，防止源解析失败无播放】 =====================
         try:
             parts = id.split("http")
-            if len(parts) > 1:
-                after_https = 'http' + parts[1]
+            xiutan = 0
+            if xiutan == 0:
+                if len(parts) > 1:
+                    before_https, after_https = parts[0], 'http' + parts[1]
                 sess = self._get_session()
-                res = sess.get(url=after_https, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
+                res = sess.get(url=after_https, headers=headerx, timeout=_HTML_TIMEOUT)
                 res = res.text
                 url2 = self.extract_middle_text(res, '<video', '</video>', 0).replace('\\', '')
                 soup = BeautifulSoup(url2, 'html.parser')
                 first_source = soup.find('source')
                 src_value = first_source.get('src')
-                # !!! 删掉两次head探测！直接返回源地址，播放器内部处理重定向
+                response = sess.head(src_value, allow_redirects=False)
+                if response.status_code == 302:
+                    redirect_url = response.headers['Location']
+                response = sess.head(redirect_url, allow_redirects=False)
+                if response.status_code == 302:
+                    redirect_url = response.headers['Location']
                 result = {}
-                result["parse"] = 0
+                result["parse"] = xiutan
                 result["playUrl"] = ''
-                result["url"] = src_value
+                result["url"] = redirect_url
                 result["header"] = headerx
                 return result
         except Exception:
             pass
-        return {"url":""}
+        return {"url": ""}
 
     def searchContentPage(self, key, quick, page):
         result = {}
@@ -479,40 +521,44 @@ class Spider(Spider):
         else:
             url = f'{xurl}/search/{key}/{str(page)}/'
         try:
+            cache_key = f"search:{url}"
+            html = self._cache_get(cache_key)
             sess = self._get_session()
-            detail = sess.get(url=url, headers=headerx, timeout=_FETCH_TIMEOUT_HTML)
-            detail.encoding = "utf-8"
-            res = detail.text
-            doc = BeautifulSoup(res, "lxml")
-            section = doc.find('div', class_="list-videos")
+            if html is None:
+                detail = sess.get(url=url, timeout=_HTML_TIMEOUT)
+                detail.encoding = "utf-8"
+                html = detail.text
+                self._cache_set(cache_key, html)
+            doc = BeautifulSoup(html, "lxml")
+            section = doc.select_one('div.list-videos')
             if section:
-                vods = section.find_all('div', class_="item")
-                for vod in vods:
-                    names = vod.find_all('a')
-                    name = names[0]['title'] if names and 'title' in names[0].attrs else ""
-                    ids = vod.find_all('a')
-                    id = ids[0]['href'] if ids else ""
+                item_nodes = section.select('div.item')
+                for vod in item_nodes:
+                    a_tag = vod.select_one('a')
+                    if not a_tag:
+                        continue
+                    name = a_tag.get("title", "").strip()
+                    href = a_tag.get("href", "")
                     pic = ""
-                    pics = vod.find('img', class_="lazyload")
-                    if pics and pics.get('data-src'):
-                        pic = pics['data-src']
+                    img_lazy = vod.select_one('img.lazyload')
+                    if img_lazy and img_lazy.get("data-src"):
+                        pic = img_lazy["data-src"]
                     if not pic:
-                        pics = vod.find('img', class_="thumb_img")
-                        if pics and pics.get('src'):
-                            pic = pics['src']
-
-                    if pic and 'http' not in pic:
+                        img_thumb = vod.select_one('img.thumb_img')
+                        if img_thumb and img_thumb.get("src"):
+                            pic = img_thumb["src"]
+                    if pic and not pic.startswith("http"):
                         pic = xurl + pic
-                    remarks = vod.find('span', class_="duration")
-                    remark = remarks.text.strip() if remarks else ""
+                    dur_span = vod.select_one('span.duration')
+                    remark = dur_span.get_text(strip=True) if dur_span else ""
                     video = {
-                        "vod_id": id,
+                        "vod_id": href,
                         "vod_name": name,
                         "vod_pic": pic,
                         "vod_remarks": remark
                     }
                     videos.append(video)
-        except Exception as e:
+        except Exception:
             pass
         result = {
             'list': videos,
@@ -522,8 +568,10 @@ class Spider(Spider):
             'total': 999999
         }
         return result
+
     def searchContent(self, key, quick):
         return self.searchContentPage(key, quick, '1')
+
     def localProxy(self, params):
         if params['type'] == "m3u8":
             return self.proxyM3u8(params)
@@ -532,7 +580,8 @@ class Spider(Spider):
         elif params['type'] == "ts":
             return self.proxyTs(params)
         return None
-# ==============  万能一键加速（2026-10五星无探测双 CDN 版）  ==============
+
+# ============== 万能一键加速（2026‑10五星无探测双 CDN 版）【原样保留】 ==============
 _PIC_CDN_POOL = ('lib.baomitu.com', 'open.oppomobile.com')
 def _cover_fallback(self, pic_url):
     import urllib.parse
@@ -554,8 +603,9 @@ def _cover_fallback(self, pic_url):
     if proxy_base:
         url = f'{proxy_base}{urllib.parse.quote(url)}'
     return url
+
 Spider._cover_fallback = _cover_fallback
-# 注册爬虫
+
 if __name__ == '__main__':
     from base.spider import Spider as BaseSpider
     BaseSpider.register(Spider())
