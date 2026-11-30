@@ -116,9 +116,9 @@ class Spider(SpiderBase):
     # =====================================================================
     # 模块二：主页与分类模块 (OK影视特供版)
     # =====================================================================
-def homeContent(self, filter):
+    def homeContent(self, filter):
     # 显示顺序 = 这里的顺序，key 必须存在于 categoryRoutes 中
-    ordered = [
+        ordered = [
         ("new",              "新作上市"),
         ("uncensored_leak",  "无码流出"),
         ("caribbeancom",     "加勒比"),
