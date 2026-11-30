@@ -100,12 +100,12 @@ class Spider(Spider):
     def homeContent(self, filter):
         result = {}
         result = {"class": [
-              {"type_id": "latest-updates", "type_name": "新"},
-              {"type_id": "top-rated", "type_name": "佳"},
-              {"type_id": "most-popular", "type_name": "热"},
-              {"type_id": "sites/kink-classics/", "type_name": "King"},
-              {"type_id": "sites/vk-studio/", "type_name": "肛专"},
-              {"type_id": "categories/anal-orgasm/", "type_name": "肛射"},
+             {"type_id": "latest-updates", "type_name": "新"},
+             {"type_id": "top-rated", "type_name": "佳"},
+             {"type_id": "most-popular", "type_name": "热"},
+             {"type_id": "sites/kink-classics/", "type_name": "King"},
+             {"type_id": "sites/vk-studio/", "type_name": "肛专"},
+             {"type_id": "categories/anal-orgasm/", "type_name": "肛射"},
              {"type_id": "categories/anal/", "type_name": "休闲"},
              {"type_id": "sites/glory-hole/", "type_name": "墙洞"},
              {"type_id": "categories/gangbang/", "type_name": "群交"},
