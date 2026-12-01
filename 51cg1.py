@@ -55,12 +55,12 @@ class Config:
     # ========== 按照业务优先级填入网址 ==========
     # PUBLISH_URLS：二级【真正发布页导航页，有效期约6个月】主发布源
     PUBLISH_URLS = [
-        "https://www.sunkdjlla.cc/",
+        "https://www.ixhqwxdl.cc/",
         "https://www.gvhafcbw.cc/",
     ]
     # SECONDARY_PUBLISH_URLS：一级【跳转域名，保底，有效期约1年，会跳转至二级发布页】
     SECONDARY_PUBLISH_URLS = [
-        "https://51cgf24.com/",
+        "https://www.sunkdjlla.cc/",
     ]
     # SEED_HOSTS：三级【直达内容站，速度最快，有效期最短约1个月，优先直接探测】
     SEED_HOSTS = [
