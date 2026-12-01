@@ -69,8 +69,8 @@ class Config:
     FALLBACK_HOST = None
 
     # 探测超时参数（模板标准）
-    PUBLISH_TIMEOUT   = 12
-    PROBE_TIMEOUT     = 12
+    PUBLISH_TIMEOUT   = 10
+    PROBE_TIMEOUT     = 10
     FAST_TIMEOUT      = 8
     PROBE_MIN_HTML    = 1500
     PROBE_MIN_ARTICLE = 1
