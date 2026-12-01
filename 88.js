@@ -3,6 +3,72 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "AdultpornaAV",
+      "name": "5❤️AdultpornaAV【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/AdultpornaAV.py"  
+    },
+    {
+      "key": "AV星球",
+      "name": "5❤️AV星球【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/AV星球.py"  
+    },
+    {
+      "key": "EPORNERT",
+      "name": "5❤️EPORNERT【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/EPORNERT.py"  
+    },
+    {
+      "key": "xhamster",
+      "name": "5❤️xhamster【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/xhamster.py"  
+    },
+    {
+      "key": "麻豆社",
+      "name": "5❤️麻豆社【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/麻豆社.py"  
+    },
+    {
+      "key": "黄色仓库",
+      "name": "5❤️黄色仓库【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/2026py/test/黄色仓库.py"  
+    },
+    {
 
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
@@ -26,15 +92,46 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
-      "key": "51吃瓜导航直达版",
-      "name": "❤️51吃瓜导航自愈版｜🔞",
+      "key": "香蕉1区",
+      "name": "5❤️香蕉1区【🔞】",
+      "type": 3,
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
+      "playerType": 2,
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0,
+      "changeable": 0,
+      "style": {
+        "type": "rect",
+        "ratio": 1.6
+      }
+    },
+    {
+      "key": "香蕉4区test",
+      "name": "🔞️香蕉4区test【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51cg1.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "51吃瓜导航直达版",
+      "name": "❤️51吃瓜自愈版｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51cg2.py"
     },
     {
       "key": "每日大赛v10自愈版",
@@ -61,21 +158,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "香蕉4区test",
-      "name": "🔞️香蕉4区test【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj04.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
+
       "key": "连播18AV",
       "name": "❤️连播18AV",
       "type": 3,
@@ -311,14 +394,14 @@
     },
     {
       "key": "51吃瓜导航兜底版",
-      "name": "❤️51吃瓜导航兜底版51cg2｜🔞",
+      "name": "❤️51吃瓜导航兜底版cg1｜🔞",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51cg2.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51cg1.py"
     },
     {
       "key": "51大赛V9自愈版",
@@ -355,22 +438,7 @@
     },
     {
 
-      "key": "香蕉1区",
-      "name": "5❤️香蕉1区【🔞】",
-      "type": 3,
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
-      "playerType": 2,
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0,
-      "changeable": 0,
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
-    },
-    {
+
       "key": "香蕉2区",
       "name": "🔞️香蕉2区【🔞】",
       "type": 3,
