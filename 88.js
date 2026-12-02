@@ -3,6 +3,17 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁麻豆视频",
+      "name": "🍁麻豆视频",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lihao880/asdzxc/8e57541d18b64798a3fc988e19d332e01a38027e/py/%E9%BA%BB%E8%B1%86%E8%A7%86%E9%A2%91.py#L4"
+    },
+    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
