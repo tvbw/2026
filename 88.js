@@ -56,55 +56,6 @@
       "filterable": 1
     },
     {
-      "key": "番号",
-      "name": "🔞番号资源",
-      "type": 1,
-      "api": "http://fhapiby.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "黄色仓库",
-      "name": "🔞黄色仓库",
-      "type": 1,
-      "api": "https://hsckzy888.com/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "桃花资源",
-      "name": "🔞桃花资源",
-      "type": 1,
-      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "jkun资源",
-      "name": "🔞jkun资源",
-      "type": 1,
-      "api": "https://jkunzyapi.com/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "CK资源",
-      "name": "🔞CK资源",
-      "type": 1,
-      "api": "https://ckbh1.xyz/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "大地av",
-      "name": "🐬大地av｜🔞",
-      "type": 0,
-      "api": "https://dadiapi.com/apple_m3u8.php",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0
-    },
-    {
       "key": "ss采集聚合",
       "name": "5❤️ss采集聚合｜🔞",
       "type": 3,
@@ -262,7 +213,55 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
     },
     {
-
+      "key": "番号",
+      "name": "🔞番号资源",
+      "type": 1,
+      "api": "http://fhapiby.com/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "黄色仓库",
+      "name": "🔞黄色仓库",
+      "type": 1,
+      "api": "https://hsckzy888.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "大地av",
+      "name": "🐬大地av｜🔞",
+      "type": 0,
+      "api": "https://dadiapi.com/apple_m3u8.php",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 0
+    },
+    {
+      "key": "桃花资源",
+      "name": "🔞桃花资源",
+      "type": 1,
+      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "jkun资源",
+      "name": "🔞jkun资源",
+      "type": 1,
+      "api": "https://jkunzyapi.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "CK资源",
+      "name": "🔞CK资源",
+      "type": 1,
+      "api": "https://ckbh1.xyz/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
       "key": "FULLHD1",
       "name": "❤️FULLHD【🔞】",
       "type": 3,
