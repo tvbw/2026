@@ -3,28 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁麻豆视频",
-      "name": "🍁麻豆视频",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lihao880/asdzxc/8e57541d18b64798a3fc988e19d332e01a38027e/py/%E9%BA%BB%E8%B1%86%E8%A7%86%E9%A2%91.py#L4"
-    },
-    {
-      "key": "🍁麻豆视频1",
-      "name": "🍁麻豆视频1",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://raw.githubusercontent.com/tvbw/2026/main/%E9%BA%BB%E8%B1%86%E8%A7%86%E9%A2%91.py"
-    },
-    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -76,6 +54,106 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
+    },
+    {
+      "key": "麻豆",
+      "name": "🔞麻豆资源",
+      "type": 1,
+      "api": "https://91md.me/api.php/provide/vod/from/mdm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "小鸡资源",
+      "name": "🔞小鸡资源",
+      "type": 1,
+      "api": "https://api.xiaojizy.live/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "黄色仓库",
+      "name": "🔞黄色仓库",
+      "type": 1,
+      "api": "https://hsckzy888.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "辣椒资源",
+      "name": "🔞辣椒资源",
+      "type": 1,
+      "api": "https://apilj.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "桃花资源",
+      "name": "🔞桃花资源",
+      "type": 1,
+      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "鲨鱼资源",
+      "name": "🔞鲨鱼资源",
+      "type": 1,
+      "api": "https://shayuzy5.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "jkun资源",
+      "name": "🔞jkun资源",
+      "type": 1,
+      "api": "https://jkunzyapi.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "黑黑资源",
+      "name": "🔞黑黑资源",
+      "type": 1,
+      "api": "https://api.heiapi.cc/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "CK资源",
+      "name": "🔞CK资源",
+      "type": 1,
+      "api": "https://ckbh1.xyz/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "乐播资源",
+      "name": "🔞乐播资源",
+      "type": 1,
+      "api": "https://lbapi9.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "大地资源",
+      "name": "🔞大地资源",
+      "type": 3,
+      "api": "https://dadiapi.com/feifei2/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "ss采集聚合",
+      "name": "5❤️ss采集聚合｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
     },
     {
       "key": "51吃瓜导航直达版",
@@ -178,6 +256,17 @@
       }
     },
     {
+      "key": "🍁麻豆视频",
+      "name": "🍁麻豆视频",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lihao880/asdzxc/8e57541d18b64798a3fc988e19d332e01a38027e/py/%E9%BA%BB%E8%B1%86%E8%A7%86%E9%A2%91.py#L4"
+    },
+    {
       "key": "溏心次元",
       "name": "4❤️溏心次元｜🔞",
       "type": 3,
@@ -247,8 +336,6 @@
       "filterable": 1
     },
     {
-
-
       "key": "91JAV最终版",
       "name": "❤️91JAV",
       "type": 3,
@@ -260,18 +347,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
     },
     {
-      "key": "ss采集聚合",
-      "name": "5❤️ss采集聚合｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
-    },
-    {
+
       "key": "csp_xbpq_s直播【🔞】",
       "name": "❤️StripChat直播1【🔞】",
       "type": 3,
@@ -392,8 +468,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
     },
     {
-
-
       "key": "香蕉2区",
       "name": "🔞️香蕉2区【🔞】",
       "type": 3,
@@ -468,7 +542,6 @@
       "filterable": 1
     },
     {
-
       "key": "fulleroticmovies",
       "name": "经典世界sex电影｜🔞",
       "type": 3,
