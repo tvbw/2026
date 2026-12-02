@@ -11,32 +11,20 @@ from base.spider import Spider
 
 class Spider(Spider):
     sources = {
-        's19': {'name': '❇️麻豆', 'api': 'https://91md.me/api.php/provide/vod/'},
         's15': {'name': '📺杏吧', 'api': 'https://api.xgbbk8.com/api.php/provide/vod/mm3u8/'},
+        's5': {'name': '🔥麻花', 'api': 'https://19q.cc/api.php/provide/vod/mm3u8/'},
         's40': {'name': '🐾番茄', 'api': 'https://fqzy.me/api.php/provide/vod/mm3u8/'},
-        's21': {'name': '📺小鸡', 'api': 'https://api.xiaojizy.live/provide/vod/'},
         's8': {'name': '⚡极品', 'api': 'https://jipinvip1.com/api.php/provide/vod/mm3u8/'},
-        's25': {'name': '🌸仓库', 'api': 'https://hsckzy888.com/api.php/provide/vod/mm3u8/'},
         's41': {'name': '🌸精品', 'api': 'https://jp98.vip/api.php/provide/vod/mm3u8/'},
-        's34': {'name': '🐾辣椒', 'api': 'https://apilj.com/api.php/provide/vod/mm3u8/'},
+        's27': {'name': '☁️精东', 'api': 'http://chujia.cc/api.php/provide/vod/mm3u8/'},
         's6': {'name': '📺搜AV', 'api': 'https://souavzy.net/api.php/provide/vod/mm3u8/'},
-        's29': {'name': '🦅乐播', 'api': 'https://lbapi9.com/api.php/provide/vod/mm3u8/'},
-        's43': {'name': '🐾大地', 'api': 'https://dadiapi.com/feifei2', 'type': 3},
         's2': {'name': '💧番茄', 'api': 'http://fhapi9.com/api.php/provide/vod/mm3u8/'},
         's18': {'name': '📺155', 'api': 'https://155api.com/api.php/provide/vod/mm3u8/'},
         's23': {'name': '📺豆豆', 'api': 'https://api.douapi.cc/api.php/provide/vod/mm3u8/'},
         's45': {'name': '🐾滴滴', 'api': 'https://api.ddapi.cc/api.php/provide/vod/mm3u8/'},
-        's31': {'name': '👑桃花', 'api': 'https://thzy1.me/api.php/provide/vod/mm3u8/'},
-        's4': {'name': '📺鲨鱼', 'api': 'https://shayuzy5.com/api.php/provide/vod/mm3u8/'},
         's22': {'name': '📺大奶', 'api': 'https://apidanaizi.com/api.php/provide/vod/mm3u8/'},
         's24': {'name': '📺黑料', 'api': 'https://heiliaozyapi.com/api.php/provide/vod/mm3u8/'},
-        's1': {'name': '🎬香蕉', 'api': 'https://www.xiangjiaozyw.com/api.php/provide/vod/mm3u8/'},
-        's5': {'name': '🔥麻花', 'api': 'https://19q.cc/api.php/provide/vod/mm3u8/'},
-        's27': {'name': '☁️精东', 'api': 'http://chujia.cc/api.php/provide/vod/mm3u8/'},
-        's30': {'name': '⚡JKUN', 'api': 'https://jkunzyapi.com/api.php/provide/vod/mm3u8/'},
         's32': {'name': '🍃百花', 'api': 'https://bhziyuan.com/api.php/provide/vod/'},
-        's38': {'name': '🐾聚合2', 'api': 'http://150.109.94.44:1112/api.php/provide/vod/mm3u8/'},
-        's39': {'name': '🐾CK百货', 'api': 'https://ckbh1.xyz/api.php/provide/vod/'},
         's42': {'name': '🐾森林', 'api': 'https://slapibf.com/api.php/provide/vod/mm3u8/'},
         's9': {'name': '📺美少女', 'api': 'https://www.msnii.com/api/json.php'},
         's10': {'name': '📺饮水机', 'api': 'https://www.xrbsp.com/api/json.php'},
@@ -47,7 +35,6 @@ class Spider(Spider):
         's33': {'name': '🐾老色', 'api': 'https://apilsbzy1.com/api.php/provide/vod/mm3u8/'},
         's37': {'name': '🐾火速', 'api': 'https://api.huosuapi.cc/api.php/provide/vod/mm3u8/'},
         's16': {'name': '📺CK资源', 'api': 'https://ckzy.me/api.php/provide/vod/mm3u8/'},
-        's50': {'name': '🧸嘿嘿', 'api': 'https://api.heiapi.cc/api.php/provide/vod/mm3u8/'},
     }
 
     headers = {
