@@ -11,9 +11,9 @@ from base.spider import Spider
 
 class Spider(Spider):
     sources = {
-        's2': {'name': '极品资源', 'api': 'https://jipinvip1.com/api.php/provide/vod/m3u8?ac=list'},
+        's30': {'name': '91麻豆', 'api': 'https://91md.me/api.php/provide/vod/from/mdm3u8/'},
+        's2': {'name': '极品资源', 'api': 'https://jipinvip1.com/api.php/provide/vod/from/mdm3u8/'},
         's4': {'name': '番茄资源', 'api': 'https://fqzy.me//api.php/provide/vod/m3u8?ac=list'},
-        's30': {'name': '91麻豆', 'api': 'https://91md.me/api.php/provide/vod/'},
         's5': {'name': '黑料资源', 'api': 'https://heiliaozyapi.com/api.php/seaxml/vod/'},
         's6': {'name': '黄色仓库', 'api': 'https://hsckzy.vip/api.php/provide/vod/'},
         's8': {'name': '桃花资源', 'api': 'https://thzy1.me/api.php/provide/vod/'},
