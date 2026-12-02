@@ -61,7 +61,7 @@ class SiteConfig:
     # ★ 你提供的兜底三级域名
     SEED_HOSTS = [
         "https://d2tte7at6aq2rh.cloudfront.net/",
-        "https://add.awfjyrzf.cc/",
+        "https://dy9r921dso2gj.cloudfront.net/",
     ]
 
     FALLBACK_HOST  = None
