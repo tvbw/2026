@@ -48,7 +48,7 @@ class Spider(BaseSpider):
     # type: 1 = 标准 provide/vod JSON（默认）
     # type: 3 = 大地 feifei2（data/vod_url/vod_play/list分类）
     SOURCES = {
-        's19': {'name': '📺麻豆', 'api': 'https://91md.me/api.php/provide/vod/from/mdm3u8/'},
+        's19': {'name': '❇️麻豆', 'api': 'https://91md.me/api.php/provide/vod/'},
         's15': {'name': '📺杏吧', 'api': 'https://api.xgbbk8.com/api.php/provide/vod/mm3u8/'},
         's40': {'name': '🐾番茄', 'api': 'https://fqzy.me/api.php/provide/vod/mm3u8/'},
         's21': {'name': '📺小鸡', 'api': 'https://api.xiaojizy.live/provide/vod/'},
