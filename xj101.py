@@ -467,7 +467,7 @@ class Spider(SpiderBase):
         # 2) z1 特殊：API 域名可配
         if play_url.startswith("z1_mk://"):
             mk_id = play_url.replace("z1_mk://", "").strip()
-            api_host = self.site.get("api_host", "https://h5.xxoox118.org")
+            api_host = self.site.get("api_host", "https://h5.xxoox126.org")
             api_url = api_host.rstrip("/") + "/api/v2/vod/reqplay/" + mk_id
             api_res = self._fetch(api_url, origin_host, custom_headers={
                 "Accept": "application/json, text/plain, */*",
