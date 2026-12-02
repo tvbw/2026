@@ -1,53 +1,16 @@
 # -*- coding: utf-8 -*-
-# 聚合平台0 - 成人资源 API 聚合
-# 对应 聚合平台0.js；结构参考 ppnix.py
+# 专属全网聚合 Python版
+# 适配常见 Cat/TVBox Python Spider
+#本地py适配  😂  
+
 import json
-import re
-import sys
-from urllib.parse import quote, urlencode
-
-sys.path.append('..')
-try:
-    from base.spider import Spider as BaseSpider
-except ImportError:
-    class BaseSpider(object):
-        def init(self, extend=""):
-            pass
-
-try:
-    import requests
-except ImportError:
-    requests = None
+import requests
+from concurrent.futures import ThreadPoolExecutor, as_completed
+from base.spider import Spider
 
 
-class Spider(BaseSpider):
-    def init(self, extend=""):
-        pass
-
-    def getName(self):
-        return '聚合平台0'
-
-    def isVideoFormat(self, url):
-        if not url:
-            return False
-        u = str(url).lower()
-        return any(x in u for x in ('.mp4', '.m3u8', '.flv', '.mkv'))
-
-    def manualVideoCheck(self):
-        pass
-
-    def destroy(self):
-        pass
-
-    UA = (
-        'Mozilla/5.0 (Windows NT 10.0; Win64; x64) '
-        'AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36'
-    )
-    headers = {'User-Agent': UA}
-
-    # type: 1 = 标准 provide/vod JSON（默认）
-    # type: 3 = 大地 feifei2（data/vod_url/vod_play/list分类）
-    SOURCES = {
+class Spider(Spider):
+    sources = {
         's19': {'name': '❇️麻豆', 'api': 'https://91md.me/api.php/provide/vod/'},
         's15': {'name': '📺杏吧', 'api': 'https://api.xgbbk8.com/api.php/provide/vod/mm3u8/'},
         's40': {'name': '🐾番茄', 'api': 'https://fqzy.me/api.php/provide/vod/mm3u8/'},
@@ -87,371 +50,256 @@ class Spider(BaseSpider):
         's50': {'name': '🧸嘿嘿', 'api': 'https://api.heiapi.cc/api.php/provide/vod/mm3u8/'},
     }
 
-    def _text(self, v):
-        return str(v if v is not None else '').strip()
+    headers = {
+        "User-Agent": "Mozilla/5.0"
+    }
 
-    def _build_url(self, base, params=None):
-        url = self._text(base).strip(' "\'')
-        params = params or {}
-        keys = [k for k, v in params.items() if v is not None and str(v) != '']
-        if not keys:
-            return url
-        qs = urlencode({k: str(params[k]) for k in keys})
-        return url + ('&' if '?' in url else '?') + qs
+    def getName(self):
+        return "影视+专属全网聚合"
 
-    def _request(self, url, timeout=6):
+    def init(self, extend=""):
+        pass
+
+    def fetch(self, url, timeout=8):
         try:
-            if requests is None:
-                import urllib.request
-                import ssl
-                ctx = ssl.create_default_context()
-                ctx.check_hostname = False
-                ctx.verify_mode = ssl.CERT_NONE
-                req = urllib.request.Request(url, headers=self.headers)
-                with urllib.request.urlopen(req, timeout=timeout, context=ctx) as r:
-                    return r.read().decode('utf-8', 'ignore')
-            r = requests.get(url, headers=self.headers, timeout=timeout, verify=False)
-            r.encoding = 'utf-8'
-            return r.text if r.status_code == 200 else ''
-        except Exception as e:
-            print('request error', url, e)
-            return ''
-
-    def _safe_json(self, s):
-        try:
-            if not s:
-                return None
-            return json.loads(s)
+            r = requests.get(
+                url,
+                headers=self.headers,
+                timeout=timeout,
+                verify=False
+            )
+            return r.text
         except Exception:
-            return None
+            return ""
 
-    def _fix_pic(self, url):
-        url = self._text(url)
-        if not url:
-            return ''
-        if url.startswith('//'):
-            return 'https:' + url
-        if url.startswith('http://') or url.startswith('https://'):
-            return url
-        return ''
+    def clean_item(self, item, source_key, source_name, is_detail=False):
+        item = dict(item)
 
-    def _normalize_vod(self, item):
-        if not item or not isinstance(item, dict):
-            return item
-        o = dict(item)
-        if not o.get('vod_play_from') and o.get('vod_play'):
-            o['vod_play_from'] = o['vod_play']
-        if not o.get('vod_play_url') and o.get('vod_url'):
-            o['vod_play_url'] = o['vod_url']
-        if not o.get('vod_id') and o.get('id'):
-            o['vod_id'] = o['id']
-        if not o.get('vod_name') and o.get('name'):
-            o['vod_name'] = o['name']
-        if not o.get('vod_name') and o.get('title'):
-            o['vod_name'] = o['title']
-        if not o.get('vod_pic') and o.get('pic'):
-            o['vod_pic'] = o['pic']
-        if not o.get('vod_remarks') and o.get('remarks'):
-            o['vod_remarks'] = o['remarks']
-        if not o.get('vod_remarks') and o.get('note'):
-            o['vod_remarks'] = o['note']
-        if not o.get('vod_remarks') and o.get('vod_continu'):
-            o['vod_remarks'] = o['vod_continu']
-        if not o.get('vod_content') and o.get('content'):
-            o['vod_content'] = o['content']
-        if not o.get('vod_year') and o.get('d_year'):
-            o['vod_year'] = o['d_year']
-        if not o.get('type_name') and o.get('list_name'):
-            o['type_name'] = o['list_name']
-        o['vod_pic'] = self._fix_pic(o.get('vod_pic'))
-        return o
-
-    def _parse_response(self, html):
-        empty = {'list': [], 'page': 1, 'pagecount': 1, 'pagesize': 20, 'total': 0, 'class': []}
-        if not html:
-            return empty
-        j = self._safe_json(html)
-        if not j:
-            return empty
-        # 大地 feifei2
-        if j.get('status') is not None and (isinstance(j.get('data'), list) or j.get('page')):
-            page_obj = j.get('page') or {}
-            classes = []
-            if isinstance(j.get('list'), list) and j['list']:
-                first = j['list'][0]
-                if first and (first.get('list_id') is not None or first.get('list_name')):
-                    classes = [{
-                        'type_id': self._text(c.get('list_id') or c.get('type_id') or c.get('id')),
-                        'type_name': self._text(c.get('list_name') or c.get('type_name') or c.get('name')),
-                    } for c in j['list']]
-            raw = j['data'] if isinstance(j.get('data'), list) else []
-            return {
-                'list': [self._normalize_vod(x) for x in raw],
-                'page': int(page_obj.get('pageindex') or page_obj.get('page') or 1),
-                'pagecount': int(page_obj.get('pagecount') or 1),
-                'pagesize': int(page_obj.get('pagesize') or 20),
-                'total': int(page_obj.get('recordcount') or page_obj.get('total') or len(raw)),
-                'class': classes,
-            }
-        # 标准 provide
-        classes = j.get('class') if isinstance(j.get('class'), list) else []
-        classes = [{
-            'type_id': self._text(c.get('type_id') or c.get('list_id') or c.get('id')),
-            'type_name': self._text(c.get('type_name') or c.get('list_name') or c.get('name')),
-        } for c in classes]
-        raw = j.get('list') if isinstance(j.get('list'), list) else []
-        if raw and raw[0] and raw[0].get('list_id') is not None and not raw[0].get('vod_id') and not raw[0].get('vod_name'):
-            classes = [{
-                'type_id': self._text(c.get('list_id') or c.get('type_id')),
-                'type_name': self._text(c.get('list_name') or c.get('type_name')),
-            } for c in raw]
-            raw = []
-        return {
-            'list': [self._normalize_vod(x) for x in raw],
-            'page': int(j.get('page') or 1),
-            'pagecount': int(j.get('pagecount') or 1),
-            'pagesize': int(j.get('limit') or j.get('pagesize') or 20),
-            'total': int(j.get('total') or 0),
-            'class': classes,
-        }
-
-    def _clean_item(self, item, source_key, source_name, is_detail=False):
-        o = self._normalize_vod(dict(item))
         if not is_detail:
-            o['vod_id'] = '%s@@%s' % (source_key, self._text(o.get('vod_id')))
-        rem = self._text(o.get('vod_remarks'))
-        o['vod_remarks'] = '%s | %s' % (source_name, rem)
-        from_arr = [s.strip() for s in self._text(o.get('vod_play_from')).split('$$$') if s.strip()]
-        url_arr = [s.strip() for s in self._text(o.get('vod_play_url')).split('$$$')]
-        if from_arr:
-            from_arr = [x if x.startswith(source_name) else '%s-%s' % (source_name, x) for x in from_arr]
-        if not from_arr and any(url_arr):
-            from_arr = ['%s-线路%d' % (source_name, i + 1) for i in range(len(url_arr))]
-        if from_arr and url_arr:
-            while len(url_arr) < len(from_arr):
-                url_arr.append('')
-            while len(from_arr) < len(url_arr):
-                from_arr.append('%s-线路%d' % (source_name, len(from_arr) + 1))
-        o['vod_play_from'] = '$$$'.join(from_arr)
-        o['vod_play_url'] = '$$$'.join(url_arr)
-        o.pop('vod_down_from', None)
-        o.pop('vod_down_url', None)
-        return o
+            item["vod_id"] = f"{source_key}@@{item.get('vod_id', '')}"
 
-    def _load_filter(self, source_key, source_obj):
-        url = self._build_url(source_obj['api'], {'ac': 'list'})
-        data = self._parse_response(self._request(url))
-        vals = [{'n': '全部(最新)', 'v': ''}]
-        for c in (data.get('class') or []):
-            cid = self._text(c.get('type_id'))
-            name = self._text(c.get('type_name'))
-            if cid or name:
-                vals.append({'n': name or cid, 'v': cid})
-        return vals
+        remarks = item.get("vod_remarks", "")
+        item["vod_remarks"] = f"{source_name} | {remarks}"
+
+        if item.get("vod_play_from"):
+            froms = item["vod_play_from"].split("$$$")
+            froms = [f"{source_name}-{x}" for x in froms]
+            item["vod_play_from"] = "$$$".join(froms)
+
+        item.pop("vod_down_from", None)
+        item.pop("vod_down_url", None)
+
+        return item
 
     def homeContent(self, filter):
-        # 只返回源列表，不逐个请求分类（否则 40+ 源会卡死加载）
         classes = []
         filters = {}
-        default_vals = [{'n': '全部(最新)', 'v': ''}]
-        for sk, so in self.SOURCES.items():
-            classes.append({'type_id': sk, 'type_name': so['name']})
-            filters[sk] = [{'key': 'cateId', 'name': '分类', 'value': list(default_vals)}]
-        return {'class': classes, 'filters': filters if filter else {}}
 
-    def homeVideoContent(self):
-        return {'list': []}
+        def load_class(key, source):
+            url = f"{source['api']}?ac=list"
+            html = self.fetch(url, 4)
+
+            try:
+                data = json.loads(html)
+            except:
+                data = {}
+
+            vals = [{"n": "全部(最新)", "v": ""}]
+
+            for c in data.get("class", []):
+                vals.append({
+                    "n": c.get("type_name", ""),
+                    "v": c.get("type_id", "")
+                })
+
+            return key, vals
+
+        with ThreadPoolExecutor(max_workers=16) as executor:
+            futures = []
+
+            for key, source in self.sources.items():
+                classes.append({
+                    "type_id": key,
+                    "type_name": source["name"]
+                })
+
+                futures.append(executor.submit(load_class, key, source))
+
+            for future in as_completed(futures):
+                try:
+                    key, vals = future.result()
+
+                    filters[key] = [{
+                        "key": "cateId",
+                        "name": "分类",
+                        "value": vals
+                    }]
+                except:
+                    pass
+
+        return {
+            "class": classes,
+            "filters": filters,
+            "list": []
+        }
 
     def categoryContent(self, tid, pg, filter, extend):
-        pg = int(pg or 1)
-        source = self.SOURCES.get(str(tid))
-        if not source:
-            return {'list': [], 'page': pg, 'pagecount': 0}
-        cate_id = ''
+        if tid not in self.sources:
+            return {"list": []}
+
+        source = self.sources[tid]
+
+        cate_id = ""
         if isinstance(extend, dict):
-            cate_id = self._text(extend.get('cateId'))
-        elif isinstance(filter, dict):
-            cate_id = self._text(filter.get('cateId'))
-        stype = source.get('type') or 1
-        if stype == 3:
-            params = {'ac': 'videolist', 'pg': pg}
-            if cate_id:
-                params['t'] = cate_id
-            url = self._build_url(source['api'], params)
-        else:
-            params = {'ac': 'detail', 'pg': pg}
-            if cate_id:
-                params['t'] = cate_id
-            url = self._build_url(source['api'], params)
-        data = self._parse_response(self._request(url))
-        if stype != 3 and not data.get('list'):
-            params2 = {'ac': 'videolist', 'pg': pg}
-            if cate_id:
-                params2['t'] = cate_id
-            data2 = self._parse_response(self._request(self._build_url(source['api'], params2)))
-            if data2.get('list'):
-                data = data2
-        out = []
-        for it in (data.get('list') or []):
-            cleaned = self._clean_item(it, tid, source['name'], False)
-            cleaned['vod_pic'] = self._fix_pic(cleaned.get('vod_pic'))
-            out.append(cleaned)
+            cate_id = extend.get("cateId", "")
+
+        url = f"{source['api']}?ac=detail&pg={pg}"
+
+        if cate_id:
+            url += f"&t={cate_id}"
+
+        html = self.fetch(url)
+
+        try:
+            data = json.loads(html)
+        except:
+            data = {}
+
+        result = []
+
+        for item in data.get("list", []):
+            result.append(
+                self.clean_item(
+                    item,
+                    tid,
+                    source["name"],
+                    False
+                )
+            )
+
         return {
-            'list': out,
-            'page': int(data.get('page') or pg),
-            'pagecount': int(data.get('pagecount') or 1),
-            'limit': int(data.get('pagesize') or 20),
-            'total': int(data.get('total') or len(out)),
+            "list": result,
+            "page": data.get("page", pg),
+            "pagecount": data.get("pagecount", 1),
+            "limit": data.get("limit", 20),
+            "total": data.get("total", len(result))
         }
 
     def detailContent(self, ids):
-        raw = ids[0] if isinstance(ids, list) else ids
-        if '@@' not in str(raw):
-            return {'list': []}
-        source_key, real_id = str(raw).split('@@', 1)
-        source = self.SOURCES.get(source_key)
-        if not source:
-            return {'list': []}
-        stype = source.get('type') or 1
-        if stype == 3:
-            html = self._request(self._build_url(source['api'], {'ac': 'videolist', 'ids': real_id}))
-            tmp = self._parse_response(html)
-            first = (tmp.get('list') or [None])[0]
-            if not first or not self._text(first.get('vod_play_url') or first.get('vod_url')):
-                html2 = self._request(self._build_url(source['api'], {'ac': 'detail', 'ids': real_id}))
-                if html2:
-                    html = html2
-        else:
-            html = self._request(self._build_url(source['api'], {'ac': 'detail', 'ids': real_id}))
-            tmp = self._parse_response(html)
-            first = (tmp.get('list') or [None])[0]
-            if not first or not self._text(first.get('vod_play_url')):
-                html2 = self._request(self._build_url(source['api'], {'ac': 'videolist', 'ids': real_id}))
-                d2 = self._parse_response(html2)
-                if (d2.get('list') or [None])[0] and self._text((d2['list'][0].get('vod_play_url') or '')):
-                    html = html2
-        data = self._parse_response(html)
-        out = []
-        for it in (data.get('list') or []):
-            cleaned = self._clean_item(it, source_key, source['name'], True)
-            cleaned['vod_id'] = str(raw)
-            cleaned['vod_pic'] = self._fix_pic(cleaned.get('vod_pic'))
-            if not self._text(cleaned.get('vod_play_from')) and self._text(cleaned.get('vod_play_url')):
-                segs = self._text(cleaned.get('vod_play_url')).split('$$$')
-                cleaned['vod_play_from'] = '$$$'.join(
-                    ['%s-线路%d' % (source['name'], i + 1) for i in range(len(segs))]
-                )
-            out.append(cleaned)
-        return {'list': out}
+        if isinstance(ids, list):
+            ids = ids[0]
 
-    def searchContent(self, key, quick, pg='1'):
-        return self.searchContentPage(key, quick, pg)
+        if "@@" not in ids:
+            return {"list": []}
 
-    def searchContentPage(self, key, quick, pg=1):
-        import time
-        pg = int(pg or 1)
-        key = self._text(key)
-        if not key:
-            return {'list': [], 'page': pg, 'pagecount': 1, 'limit': 40, 'total': 0}
-        result = []
-        dup_count = {}   # key -> 已收录的源数量（按响应先后顺序，即速度排序）
-        max_page = 1
-        items = list(self.SOURCES.items())
-        SRC_TIMEOUT = 8      # 单源搜索超时（秒）
-        DUP_KEEP = 10        # 同一部影片保留响应最快的源数量
-        MAX_TOTAL = 60      # 总结果上限，防止系统卡死
-        FAST_LIMIT = 30      # 结果达到该条数且已跑 3 秒 → 立即返回
-        TOTAL_LIMIT = 20     # 搜索整体最长等待（秒）
+        source_key, real_id = ids.split("@@", 1)
 
-        def _norm_name(n):
-            return re.sub(r'\s+', '', self._text(n)).lower()
+        if source_key not in self.sources:
+            return {"list": []}
 
-        def _one(sk_so):
-            sk, so = sk_so
-            try:
-                stype = so.get('type') or 1
-                if stype in (0, 3):
-                    url = self._build_url(so['api'], {'ac': 'videolist', 'wd': key, 'pg': pg})
-                elif stype == 2:
-                    url = self._build_url(so['api'], {'wd': key, 'pg': pg})
-                else:
-                    url = self._build_url(so['api'], {'ac': 'detail', 'wd': key, 'pg': pg})
-                data = self._parse_response(self._request(url, timeout=SRC_TIMEOUT))
-                if stype not in (0, 2, 3) and not data.get('list'):
-                    data2 = self._parse_response(
-                        self._request(self._build_url(so['api'], {'ac': 'videolist', 'wd': key, 'pg': pg}),
-                                      timeout=SRC_TIMEOUT)
-                    )
-                    if data2.get('list'):
-                        data = data2
-                lst = []
-                for it in (data.get('list') or []):
-                    cleaned = self._clean_item(it, sk, so['name'], False)
-                    cleaned['vod_pic'] = self._fix_pic(cleaned.get('vod_pic'))
-                    lst.append(cleaned)
-                return lst, int(data.get('pagecount') or 1)
-            except Exception as e:
-                print('search skip', sk, e)
-                return [], 1
+        source = self.sources[source_key]
 
-        # 不用 with，确保可以提前返回而不等待慢源
-        from concurrent.futures import ThreadPoolExecutor
-        pool = ThreadPoolExecutor(max_workers=10)
-        start = time.time()
+        url = f"{source['api']}?ac=detail&ids={real_id}"
+
+        html = self.fetch(url)
+
         try:
-            from concurrent.futures import as_completed
-            futs = [pool.submit(_one, it) for it in items]
-            done = 0
-            for fut in as_completed(futs):
-                done += 1
-                try:
-                    lst, pc = fut.result()
-                except Exception:
-                    lst, pc = [], 1
-                # 同一部影片最多保留 DUP_KEEP 个源（先返回的源 = 速度最快）
-                for it in lst:
-                    if len(result) >= MAX_TOTAL:
-                        break
-                    nk = _norm_name(it.get('vod_name')) + '|' + self._text(it.get('vod_year'))
-                    if not nk.strip('|'):
-                        continue
-                    c = dup_count.get(nk, 0)
-                    if c >= DUP_KEEP:
-                        continue
-                    dup_count[nk] = c + 1
-                    result.append(it)
-                if pc > max_page:
-                    max_page = pc
-                el = time.time() - start
-                if done == len(futs):
-                    break
-                if len(result) >= FAST_LIMIT and el > 3:
-                    break
-                if el > TOTAL_LIMIT:
-                    break
-        except Exception as e:
-            print('search pool error', e)
-        finally:
-            try:
-                pool.shutdown(wait=False, cancel_futures=True)
-            except Exception:
-                pass
+            data = json.loads(html)
+        except:
+            data = {}
+
+        result = []
+
+        for item in data.get("list", []):
+            cleaned = self.clean_item(
+                item,
+                source_key,
+                source["name"],
+                True
+            )
+
+            cleaned["vod_id"] = ids
+
+            result.append(cleaned)
+
+        return {"list": result}
+
+    def search_one(self, source_key, source, keyword, pg):
+        url = f"{source['api']}?ac=detail&wd={keyword}&pg={pg}"
+
+        html = self.fetch(url, 6)
+
+        try:
+            data = json.loads(html)
+        except:
+            data = {}
+
+        result = []
+
+        for item in data.get("list", []):
+            result.append(
+                self.clean_item(
+                    item,
+                    source_key,
+                    source["name"],
+                    False
+                )
+            )
+
         return {
-            'list': result,
-            'page': pg,
-            'pagecount': max_page,
-            'limit': 40,
-            'total': 9999,
+            "list": result,
+            "pagecount": data.get("pagecount", 1)
+        }
+
+    def searchContent(self, key, quick=False, pg=1):
+        result = []
+        max_page = 1
+
+        with ThreadPoolExecutor(max_workers=20) as executor:
+            futures = []
+
+            for source_key, source in self.sources.items():
+                futures.append(
+                    executor.submit(
+                        self.search_one,
+                        source_key,
+                        source,
+                        key,
+                        pg
+                    )
+                )
+
+            for future in as_completed(futures):
+                try:
+                    data = future.result()
+
+                    result.extend(data["list"])
+
+                    if data["pagecount"] > max_page:
+                        max_page = data["pagecount"]
+
+                except:
+                    pass
+
+        return {
+            "list": result,
+            "page": pg,
+            "pagecount": max_page,
+            "limit": 40,
+            "total": 9999
         }
 
     def playerContent(self, flag, id, vipFlags):
-        play_url = self._text(id)
-        need_parse = not self.isVideoFormat(play_url)
         return {
-            'parse': 1 if need_parse else 0,
-            'url': play_url,
-            'header': {'User-Agent': self.UA},
+            "parse": 0,
+            "playUrl": "",
+            "url": id,
+            "header": self.headers
         }
 
     def localProxy(self, param):
-        return None
+        return [200, "text/plain", "ok"]
+
+
+if __name__ == "__main__":
+    Spider().run()
