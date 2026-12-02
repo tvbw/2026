@@ -56,18 +56,10 @@
       "filterable": 1
     },
     {
-      "key": "麻豆",
-      "name": "🔞麻豆资源",
+      "key": "番号",
+      "name": "🔞番号资源",
       "type": 1,
-      "api": "https://91md.me/api.php/provide/vod/from/mdm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "小鸡资源",
-      "name": "🔞小鸡资源",
-      "type": 1,
-      "api": "https://api.xiaojizy.live/provide/vod/",
+      "api": "http://fhapiby.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
     },
@@ -80,26 +72,10 @@
       "quickSearch": 1
     },
     {
-      "key": "辣椒资源",
-      "name": "🔞辣椒资源",
-      "type": 1,
-      "api": "https://apilj.com/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "桃花资源",
       "name": "🔞桃花资源",
       "type": 1,
       "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "鲨鱼资源",
-      "name": "🔞鲨鱼资源",
-      "type": 1,
-      "api": "https://shayuzy5.com/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
     },
@@ -112,14 +88,6 @@
       "quickSearch": 1
     },
     {
-      "key": "黑黑资源",
-      "name": "🔞黑黑资源",
-      "type": 1,
-      "api": "https://api.heiapi.cc/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "CK资源",
       "name": "🔞CK资源",
       "type": 1,
@@ -128,20 +96,13 @@
       "quickSearch": 1
     },
     {
-      "key": "乐播资源",
-      "name": "🔞乐播资源",
-      "type": 1,
-      "api": "https://lbapi9.com/api.php/provide/vod/mm3u8/",
+      "key": "大地av",
+      "name": "🐬大地av｜🔞",
+      "type": 0,
+      "api": "https://dadiapi.com/apple_m3u8.php",
       "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "大地资源",
-      "name": "🔞大地资源",
-      "type": 3,
-      "api": "https://dadiapi.com/feifei2/",
-      "searchable": 1,
-      "quickSearch": 1
+      "quickSearch": 1,
+      "filterable": 0
     },
     {
       "key": "ss采集聚合",
@@ -301,14 +262,7 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
     },
     {
-      "key": "番号",
-      "name": "🔞番号资源",
-      "type": 1,
-      "api": "http://fhapiby.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
+
       "key": "FULLHD1",
       "name": "❤️FULLHD【🔞】",
       "type": 3,
