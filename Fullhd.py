@@ -19,7 +19,7 @@ headerx = {
     'Referer': xurl
 }
 
-# 会话复用 + 自动重试
+# 会话 + 自动重试
 req_session = requests.Session()
 req_session.headers.update(headerx)
 adapter = requests.adapters.HTTPAdapter(max_retries=2)
