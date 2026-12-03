@@ -59,8 +59,10 @@ class Config:
     # ===================== 域名配置【按最新实际情况更新】=====================
     # SEED_HOSTS：三级直达真实内容站，最先优先探测
     SEED_HOSTS = [
-        "https://dsr6ga680tynt.cloudfront.net/",
-        "https://d3csgpu2mb1pet.cloudfront.net/",
+        "https://dxem3ppn9di4l.cloudfront.net/",
+        "https://baby.vhwczdfv.cc/",
+        "https://battery.vhwczdfv.cc/",
+        "https://battery.vhwczdfv.cc/",
     ]
 
     # PUBLISH_URLS：二级【真正发布/导航页，页面提取候选线路】
