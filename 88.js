@@ -115,8 +115,8 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
     },
     {
-      "key": "csp_xbpq_禁片天堂",
-      "name": "❤️禁片天堂【🔞】",
+      "key": "csp_xbpq_禁片天堂1",
+      "name": "❤️禁片天堂1【🔞】",
       "type": 3,
       "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
       "playerType": 2,
@@ -125,6 +125,22 @@
       "quickSearch": 0,
       "filterable": 0,
       "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/jptt1.json",
+      "style": {
+        "type": "rect",
+        "ratio": 1.65
+      }
+    },
+    {
+      "key": "csp_xbpq_禁片天堂2",
+      "name": "❤️禁片天堂2【🔞】",
+      "type": 3,
+      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
+      "playerType": 2,
+      "api": "csp_XBPQ",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/jptt.json",
       "style": {
         "type": "rect",
         "ratio": 1.65
