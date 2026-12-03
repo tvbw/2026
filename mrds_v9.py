@@ -61,6 +61,7 @@ class Config:
 
     # PUBLISH_URLS：二级【真正发布/导航页，有效期约6个月，页面提取候选线路】
     PUBLISH_URLS = [
+        "https://www.fipmpqkdd.cc/",
         "https://www.wcznvusf.cc/",
         "https://www.detaarez.cc/",
         "https://www.lfntptwv.cc/",
@@ -71,8 +72,6 @@ class Config:
         "https://mrdst8.com",
         "https://mrdsv2.com",
         "https://mrdsv3.com",
-        "https://mrdsv1.com",
-        "https://mrds100.com",
         "https://mrdst6.com",
         "https://mrdsv5.com",
     ]
