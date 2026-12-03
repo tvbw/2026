@@ -1,7 +1,7 @@
 {
     "作者": "兵哥",
     "站名": "禁片天堂",
-    "发布页": "https://jpttavq.com/",
+    "发布页": "https://jpttavo.com",
     "主页url": "{{发布页}}",
     "首页": "{{主页url}}",
     "分类url": "{{主页url}}/{cateId}?idx={catePg}&sort={by}",
