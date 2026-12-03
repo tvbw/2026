@@ -1,26 +1,29 @@
 # -*- coding: utf-8 -*-
 """
-51大赛 · 多域名自愈版（v9 · 51系列标准模板）
-================================
-锚点优先级：
-  1) GitLab 发布页 gitlab.com/51blw/web（README 明确更新至 2026-11-09，最可靠）
-  2) navone.cloud 描述页 → 从中提取 51blw.cloud / 51blw.online 主站域名
-  3) 51blw.cloud / 51blw.online / 51new.cloud / 51baoliao01.com / ymlkq.com 主站候选
-  4) 三轮探测回流（失败响应里继续挖新域名）
-  5) 全挂 → 过期缓存 → SEED[0] → 空
+51大赛 · 多域名自愈版（v10 · 通用标准模板整合版）
+================================================
+锚点优先级（通用模板 v3 分层结构）：
+  1) SEED_HOSTS      —— 三级【直达内容站】（cloudfront 直连，有效期最短，最先探测）
+  2) NAV_URLS        —— 51ds1 原导航页（等同二级发布页，从页面提取候选域名）
+  3) PUBLISH_URLS    —— 二级发布页（51ds1 原为空，保持）
+  4) SECONDARY_PUBLISH_URLS —— 一级跳转域名（51ds1 原为空，保持）
+  5) 跳转链追踪（meta refresh / JS location / Location 头）
+  6) 全部失败 → HOST 缓存（过期）→ PUB 缓存 → FALLBACK_HOST → SEED[0] → 空
 
-换站改 SiteConfig 四段：NAV_URLS / PUBLISH_URLS / SEED_HOSTS / SITE_KEYWORDS
+挂载方式：
+  - 文件末尾顶格 auto_install(Spider, Config)
+  - extend 传 host 优先级最高（跳过全部自动探测）
 """
+import base64
+import hashlib
 import json
+import logging
 import re
 import sys
 import time
-import base64
-import hashlib
-import logging
 from base64 import b64decode, b64encode
-from urllib.parse import quote, unquote, urlparse
 from concurrent.futures import ThreadPoolExecutor, as_completed
+from urllib.parse import quote, unquote, urljoin, urlparse
 
 import requests
 from Crypto.Cipher import AES
@@ -43,46 +46,66 @@ try:
 except Exception:
     pass
 
-LOG = logging.getLogger(__name__)
+LOG = logging.getLogger("publish_resolver")
+if not LOG.handlers:
+    _h = logging.StreamHandler()
+    _h.setFormatter(logging.Formatter("[%(name)s] %(message)s"))
+    LOG.addHandler(_h)
+    LOG.setLevel(logging.INFO)
+
 
 # ==================================================================
-# ① 配置层（51系列标准，换站只改这一段）
+# ① Config（51ds1 原有配置 + 模板新增字段）
 # ==================================================================
-class SiteConfig:
-    # ★ 你提供的 51大赛导航页/发布页
+class Config:
+    # ========== 站点身份 ==========
+    SITE_NAME     = "51大赛"
+    PLAY_FROM     = "51大赛"
+    SITE_KEYWORDS = ["51大赛"]
+    SITE_MARKERS  = ["post-title", "entry-title", "<article", 'class="post']
+
+    # ========== 三级域名（51ds1 原有网址，严禁改动） ==========
+    # 51ds1 原 NAV_URLS —— 导航页/发布页，直接提供候选域名列表
     NAV_URLS = [
         "https://www.51dsa33.com/",
         "https://www.51dsa48.com/",
     ]
-
-    # 发布页留空，因为导航页本身承担了这个角色；如果有单独的二级发布页可加在这里
+    # 51ds1 原 PUBLISH_URLS —— 空列表，保留
     PUBLISH_URLS = []
-
-    # ★ 你提供的兜底三级域名
+    # 模板新增 —— 一级跳转域名（51ds1 无，空列表）
+    SECONDARY_PUBLISH_URLS = []
+    # 51ds1 原 SEED_HOSTS —— 三级直达内容站
     SEED_HOSTS = [
         "https://d2tte7at6aq2rh.cloudfront.net/",
         "https://dy9r921dso2gj.cloudfront.net/",
     ]
 
-    FALLBACK_HOST  = None
-    HOST_CACHE_KEY = "51ds_host_v9"          # ★ 再次换 Key，强制丢弃所有旧缓存
-    HOST_CACHE_TTL = 25000
-    # ★ 关键词覆盖 51大赛 及可能出现的变体
-    SITE_KEYWORDS    = ["51大赛"]
-    SITE_MARKERS     = ["post-title", "entry-title", "<article", 'class="post']
+    # ========== 回退 ==========
+    FALLBACK_HOST = None
 
-      # ---- 探测参数 ----
-    PROBE_TIMEOUT        = 12
-    PROBE_MIN_HTML       = 2000           # 略降低，适应可能较简单的导航页
-    PROBE_MIN_ARTICLE    = 1
-    PROBE_MAX_ROUNDS     = 2              # 三轮回流，给“导航→三级”的链路更多机会
+    # ========== 缓存键（升级 v10，丢弃旧缓存） ==========
+    HOST_CACHE_KEY = "51ds_host_v10"
+    PUB_CACHE_KEY  = "51ds_pub_v10"
+    HOST_CACHE_TTL = 25000
+
+    # ========== 探测参数 ==========
+    PUBLISH_TIMEOUT   = 12
+    PROBE_TIMEOUT     = 12
+    FAST_TIMEOUT      = 8
+    PROBE_MIN_HTML    = 2000
+    PROBE_MIN_ARTICLE = 1
+    PROBE_PATHS       = ("/",)
+    MAX_JUMP          = 3
+    PROBE_MAX_ROUNDS  = 2          # 兼容 51ds1，保留但不再做三轮回流
     PROBE_MAX_CANDIDATES = 30
-  
+
+    # 导航页关键词（51ds1 原有）
     NAV_PAGE_KEYWORDS = (
         "线路一", "线路二", "线路三", "推荐访问", "线路正常",
         "官方导航", "发布页", "备用线路", "地址发布页", "永久地址", "最新地址",
     )
 
+    # ========== TLD / 黑名单（51ds1 原有） ==========
     VALID_TLDS = {
         'com','net','org','cc','xyz','lol','vip','app','top','cn','co','io','me',
         'tv','club','site','online','info','biz','pro','link','live','shop','fun',
@@ -91,7 +114,6 @@ class SiteConfig:
         'hk','jp','kr','ru','us','uk','de','fr','nl','eu','au','ca','sg','my',
         'sbs','bet','cam','one','plus','now','today','pub','dev','cool','cloud',
     }
-
     DOMAIN_BLACKLIST = (
         'google','gstatic','bing.com','baidu.com','so.com','sogou.com','yandex',
         'facebook','fbcdn','instagram','twitter','twimg','youtube','ytimg',
@@ -104,10 +126,9 @@ class SiteConfig:
         'statcounter','google-analytics','umeng','cnzz','beian.miit.gov.cn',
         'wordpress.org','wix.com','weebly','shopify','51.la','cnzz.com','51yes',
     )
+    EXTRA_BLACKLIST = ('beian.miit.gov.cn', 'w3.org', 'example.com')
 
-    EXTRA_BLACKLIST = ('beian.miit.gov.cn','w3.org','example.com')
-
-    # ===== 以下选择器/常量与 v9 完全一致，直接沿用 =====
+    # ========== 选择器与常量（51ds1 原样保留） ==========
     SEL_ARTICLE      = "#index article, #archive article, article"
     SEL_ARTICLE_HOME = "#index article, article"
     SEL_PLAYER       = ".dplayer"
@@ -154,105 +175,97 @@ class SiteConfig:
         "Connection": "keep-alive",
         "Cache-Control": "no-cache",
     }
+    VERIFY_SSL = False
+
+    @classmethod
+    def match_keyword(cls, text):
+        if not text:
+            return False
+        for kw in cls.SITE_KEYWORDS:
+            try:
+                if hasattr(kw, "search"):
+                    if kw.search(text):
+                        return True
+                elif kw and kw in text:
+                    return True
+            except Exception:
+                continue
+        return False
 
 
 # ==================================================================
-# ② 域名解析器（v7 完整逻辑，未改动）
+# ② 发布页解析器（模板 v3 + 51ds1 精细提取增强）
 # ==================================================================
-class DomainResolver:
-    SKIP_HREF = (
-        '.js','.css','.jpg','.jpeg','.png','.gif','.webp','.svg','.ico',
-        '.woff','.woff2','.ttf','.eot','.map','mailto:','javascript:','tel:',
-        '/sese.html','/ybml.html','/qun.html','/github.html','/telegram.html',
-        '/about.html','/contact.html',
+class PublishResolver:
+    META_REFRESH_RE = re.compile(
+        r'<meta[^>]+http-equiv\s*=\s*["\']?refresh["\']?[^>]*?'
+        r'content\s*=\s*["\']?\s*\d+\s*;\s*url\s*=\s*([^"\'>\s]+)',
+        re.I,
+    )
+    JS_LOCATION_RE = re.compile(
+        r'(?:window\.|document\.|top\.)?location(?:\.href)?\s*=\s*["\']([^"\']+)["\']'
+        r'|'
+        r'(?:window\.|document\.|top\.)?location\.(?:replace|assign)\s*\(\s*["\']([^"\']+)["\']',
+        re.I,
     )
 
-    RES_SUFFIX_RE = re.compile(
-        r'\.(?:jpg|jpeg|png|gif|webp|svg|ico|bmp|tif|tiff|'
-        r'mp4|mp3|m4a|aac|wav|flac|ogg|m3u8|ts|flv|avi|mkv|wmv|mov|webm|'
-        r'pdf|zip|rar|7z|tar|gz|bz2|xz|'
-        r'txt|log|csv|xml|json|doc|docx|xls|xlsx|ppt|pptx|'
-        r'css|js|jsx|ts|tsx|vue|php|asp|jsp|aspx|cgi|pl|rb|py|go|rs|java|'
-        r'html|htm|shtml|xhtml|'
-        r'woff|woff2|ttf|eot|otf|map|wasm|'
-        r'conf|config|ini|yaml|yml|toml|lock|env)$',
-        re.I
-    )
+    def __init__(self, cfg, fetcher, cache_get=None, cache_set=None, logger=None):
+        self.cfg = cfg
+        self.fetch = fetcher
+        self.cache_get = cache_get
+        self.cache_set = cache_set
+        self.log = logger or LOG
+        # 发布页 origin 集合（NAV + PUBLISH + SECONDARY），用于排除误判
+        self._publish_origins = set()
+        for u in (list(getattr(cfg, "NAV_URLS", []))
+                  + list(cfg.PUBLISH_URLS)
+                  + list(cfg.SECONDARY_PUBLISH_URLS)):
+            o = self._origin(u)
+            if o:
+                self._publish_origins.add(o)
 
-    DOMAIN_RE = re.compile(
-        r'(?<![\w.\-])'
-        r'((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,10})'
-        r'(?![\w.\-])'
-    )
-
-    JS_REDIRECT_PATS = [
-        r'''(?:window\.|document\.|top\.|self\.|parent\.)?location(?:\.href)?\s*=\s*["'](https?://[^"']+)["']''',
-        r'''(?:window\.|document\.|top\.|self\.|parent\.)?location\.assign\(\s*["'](https?://[^"']+)["']''',
-        r'''(?:window\.|document\.|top\.|self\.|parent\.)?location\.replace\(\s*["'](https?://[^"']+)["']''',
-        r'''window\.open\(\s*["'](https?://[^"']+)["']''',
-        r'''<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'\s>]+)''',
-        r'''<meta[^>]+http-equiv=["']refresh["'][^>]+url=([^"'\s>]+)''',
-    ]
-
-    def __init__(self, cfg, fetcher, cache_get=None, cache_set=None, cache_del=None):
-        self.cfg, self.fetch = cfg, fetcher
-        self.cache_get, self.cache_set, self.cache_del = cache_get, cache_set, cache_del
-
-    def _read_cache(self):
-        if not self.cache_get:
-            return None
-        try:
-            raw = self.cache_get(self.cfg.HOST_CACHE_KEY)
-        except Exception:
-            return None
-        if not raw:
-            return None
-        if isinstance(raw, str) and raw.startswith("http"):
-            return {"host": raw.rstrip("/"), "ts": 0}
-        try:
-            if isinstance(raw, str):
-                raw = json.loads(raw)
-            if isinstance(raw, dict) and raw.get("host"):
-                return raw
-        except Exception:
-            pass
-        return None
-
-    def _cache_fresh(self, c):
-        ttl = int(getattr(self.cfg, "HOST_CACHE_TTL", 0) or 0)
-        if ttl <= 0:
-            return True
-        return (time.time() - int(c.get("ts") or 0)) < ttl
-
-    def _write_cache(self, host):
-        if not self.cache_set:
-            return
-        try:
-            self.cache_set(self.cfg.HOST_CACHE_KEY,
-                           json.dumps({"host": host, "ts": int(time.time())}))
-        except Exception:
-            pass
-
-    def _safe_fetch(self, url, timeout):
-        try:
-            return self.fetch(url, timeout=timeout)
-        except Exception as e:
-            LOG.debug("fetch 异常 %s: %s", url, e)
-            return None
-
+    # ---------- 基础工具 ----------
     @staticmethod
-    def _final_host(url):
-        if not url:
-            return ""
+    def _origin(url):
         try:
             p = urlparse(url)
             if p.scheme in ("http", "https") and p.netloc:
-                return "%s://%s" % (p.scheme, p.netloc.lower())
+                return f"{p.scheme}://{p.netloc}".lower()
         except Exception:
             pass
         return ""
 
-    def _is_blocked_page(self, html):
+    @staticmethod
+    def _normalize_url(u, base_url=""):
+        u = unquote(str(u or "")).strip().strip('"\' ')
+        if not u:
+            return ""
+        u = u.replace("\\/", "/")
+        if u.startswith("//"):
+            u = "https:" + u
+        if not u.startswith("http"):
+            u = urljoin(base_url or "", u)
+        return u
+
+    def _is_publish_origin(self, url):
+        o = self._origin(url)
+        return bool(o and o in self._publish_origins)
+
+    def _fetch(self, url, timeout=None, allow_redirects=True):
+        try:
+            return self.fetch(url, timeout=timeout, allow_redirects=allow_redirects)
+        except TypeError:
+            try:
+                return self.fetch(url, timeout=timeout)
+            except Exception as e:
+                self.log.debug("fetch 异常 %s: %s", url, e)
+                return None
+        except Exception as e:
+            self.log.debug("fetch 异常 %s: %s", url, e)
+            return None
+
+    # ---------- 页面判定 ----------
+    def _is_blocked(self, html):
         if not html:
             return False
         low = html.lower()
@@ -269,6 +282,7 @@ class DomainResolver:
         return False
 
     def _is_nav_page(self, html):
+        """51ds1 原逻辑：导航页而非内容站"""
         if not html:
             return False
         if 'data-base=' in html and 'id="list-wrap"' in html:
@@ -280,373 +294,375 @@ class DomainResolver:
         hits = sum(1 for kw in getattr(self.cfg, "NAV_PAGE_KEYWORDS", ()) if kw in html)
         return hits >= 3
 
-    def _site_check(self, html):
-        if not html:
-            return False, "空响应"
-        if len(html) < self.cfg.PROBE_MIN_HTML:
-            return False, "HTML过短(%d<%d)" % (len(html), self.cfg.PROBE_MIN_HTML)
+    def _site_ok(self, html):
+        if not html or len(html) < self.cfg.PROBE_MIN_HTML:
+            return False
+        if self._is_blocked(html):
+            return False
         if self._is_nav_page(html):
-            return False, "导航页特征"
+            return False
         low = html.lower()
-        has_article = low.count("<article") >= self.cfg.PROBE_MIN_ARTICLE
-        has_marker  = any(m in low for m in self.cfg.SITE_MARKERS)
-        has_keyword = any(kw in html for kw in self.cfg.SITE_KEYWORDS)
-        if not (has_article or has_marker or has_keyword):
-            return False, "无内容结构(article=%d,marker=%s,kw=%s)" % (
-                low.count("<article"),
-                "Y" if has_marker else "N",
-                "Y" if has_keyword else "N")
-        return True, "OK"
+        article_cnt = low.count("<article")
+        marker_hit = any((m.lower() in low) for m in self.cfg.SITE_MARKERS)
+        has_article = (article_cnt >= self.cfg.PROBE_MIN_ARTICLE) or marker_hit
+        return has_article or self.cfg.match_keyword(html)
 
-    def _seed_suffixes(self):
-        out = set()
-        for u in self.cfg.SEED_HOSTS:
-            try:
-                host = urlparse(u).netloc.lower()
-                parts = host.split(".")
-                if len(parts) >= 3:
-                    out.add(".".join(parts[-2:]))
-            except Exception:
-                pass
-        return out
+    def _looks_like_publish(self, html):
+        if not html:
+            return False
+        markers = ('发布页', '最新地址', '永久地址', '新地址',
+                   '收藏本站', '请收藏', '防走失', '导航页')
+        return any(m in html for m in markers)
 
-    def _extract_sibling_domains(self, html):
+    # ---------- 候选提取（51ds1 + 模板合并版） ----------
+    def _extract_candidates(self, html, base_url=""):
+        """
+        51ds1 精细提取逻辑与模板通用提取逻辑合并：
+          1) <a data-base="..."> 优先（含 data-group="backup" 标记备用）
+          2) JS 跳转 / meta refresh / 中文关键词
+          3) base64 JSON 站点列表
+          4) 裸域名（TLD/黑名单过滤）
+          5) <a href>
+          6) 裸 URL
+          7) 种子后缀 sibling 域名（绕过 blacklist）
+        """
         if not html:
             return []
-        suffixes = self._seed_suffixes()
-        if not suffixes:
-            return []
-        out = []
-        for suf in suffixes:
-            pat = r'(?<![\w.\-])([a-zA-Z0-9][a-zA-Z0-9\-]{0,20}\.' + re.escape(suf) + r')(?![\w.\-])'
-            for m in re.finditer(pat, html):
-                h = "https://" + m.group(1).lower()
-                if h not in out:
-                    out.append(h)
-        return out
+        html = html[:200000]
+        hosts, seen = [], set()
 
-    def _extract_bare_domains(self, html, trusted=False):
-        if not html:
-            return []
-        text = re.sub(r'\b[\w.\-+]+@[\w.\-]+\b', ' ', html)
-        text = self.RES_SUFFIX_RE.sub(' ', text)
-        out, seen = [], set()
-        for m in self.DOMAIN_RE.finditer(text):
-            d = m.group(1).lower().strip('.')
-            if not d or d in seen:
-                continue
-            parts = d.split('.')
-            tld = parts[-1]
-            if tld not in self.cfg.VALID_TLDS:
-                continue
-            if len(parts[0]) < 2 and not trusted:
-                continue
-            if any(bl in d for bl in self.cfg.DOMAIN_BLACKLIST):
-                continue
-            if not trusted and any(bl in d for bl in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
-                continue
-            seen.add(d)
-            out.append("https://" + d)
-        return out
+        def _add(raw, allow_publish=False):
+            h = self._normalize_url(raw, base_url)
+            h = self._origin(h)
+            if not h:
+                return
+            hl = h.lower()
+            if any(b in hl for b in self.cfg.DOMAIN_BLACKLIST):
+                return
+            if any(b in hl for b in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
+                return
+            if not allow_publish and self._is_publish_origin(h):
+                return
+            if h in seen:
+                return
+            seen.add(h)
+            hosts.append(h)
 
-    def _extract_js_redirects(self, html):
-        if not html:
-            return []
-        out = []
+        # ---- 1. data-base / data-group（51ds1 特有） ----
+        for m in re.finditer(r'<a\b[^>]*\bdata-base="(https?://[^"]+)"[^>]*>', html):
+            tag, base = m.group(0), m.group(1)
+            if 'data-group="backup"' not in tag:  # 只取主线路
+                _add(base)
+
+        # ---- 2. JS 跳转 / meta refresh / 中文关键词（51ds1 原有） ----
         cn_pats = [
-            r'(?:迁移到|迁移至|新地址|新网址|永久域名|永久地址|最新域名|最新地址|最新入口|最新网址|请访问|访问地址|官方入口|官网入口)[：:\s]*((?:https?://)?[a-zA-Z0-9][a-zA-Z0-9.\-]{3,}\.[a-zA-Z]{2,10})',
-            r'(?:线路[\s]*[一二三四五六七八九十\dA-Za-z]+|推荐访问|备用线路|线路正常)[\s\S]{0,200}?((?:https?://)?(?:[a-zA-Z0-9][a-zA-Z0-9\-]{0,62}\.)+[a-zA-Z]{2,10})',
+            r'(?:迁移到|迁移至|新地址|新网址|永久域名|永久地址|最新域名|最新地址|'
+            r'最新入口|最新网址|请访问|访问地址|官方入口|官网入口)[：:\s]*'
+            r'((?:https?://)?[a-zA-Z0-9][a-zA-Z0-9.\-]{3,}\.[a-zA-Z]{2,10})',
+            r'(?:线路[\s]*[一二三四五六七八九十\dA-Za-z]+|推荐访问|备用线路|线路正常)'
+            r'[\s\S]{0,200}?((?:https?://)?(?:[a-zA-Z0-9][a-zA-Z0-9\-]{0,62}\.)+[a-zA-Z]{2,10})',
         ]
-        for p in self.JS_REDIRECT_PATS + cn_pats:
+        js_pats = [
+            r'''(?:window\.|document\.|top\.|self\.|parent\.)?location(?:\.href)?\s*=\s*["'](https?://[^"']+)["']''',
+            r'''(?:window\.|document\.|top\.|self\.|parent\.)?location\.assign\(\s*["'](https?://[^"']+)["']''',
+            r'''(?:window\.|document\.|top\.|self\.|parent\.)?location\.replace\(\s*["'](https?://[^"']+)["']''',
+            r'''window\.open\(\s*["'](https?://[^"']+)["']''',
+            r'''<meta[^>]+http-equiv=["']refresh["'][^>]+content=["'][^"']*url=([^"'\s>]+)''',
+            r'''<meta[^>]+http-equiv=["']refresh["'][^>]+url=([^"'\s>]+)''',
+        ]
+        for p in js_pats + cn_pats:
             for m in re.finditer(p, html, re.I):
                 u = m.group(1).strip().rstrip('/.,;）)】」')
                 if not u:
                     continue
-                if u.startswith("http"):
-                    h = self._final_host(u)
-                elif "." in u and " " not in u:
-                    h = self._final_host("https://" + u)
-                else:
-                    continue
-                if h and h not in out:
-                    out.append(h)
-        return out
+                if not u.startswith("http") and "." in u and " " not in u:
+                    u = "https://" + u
+                _add(u)
 
-    def _extract_hosts_from_html(self, html, trusted=False):
-        if not html:
-            return []
-        primary, backup, others = [], [], []
-
-        for m in re.finditer(r'<a\b[^>]*\bdata-base="(https?://[^"]+)"[^>]*>', html):
-            tag, base = m.group(0), m.group(1)
-            (backup if ('data-group="backup"' in tag or "备用" in tag) else primary).append(base)
-
-        primary.extend(self._extract_js_redirects(html))
-        primary.extend(self._extract_sibling_domains(html))
-
+        # ---- 3. base64 JSON 站点列表（51ds1 特有） ----
         for b in re.findall(r'["\']([A-Za-z0-9+/=]{100,})["\']', html):
             try:
                 decoded = base64.b64decode(b).decode("utf-8", errors="ignore")
                 unquoted = unquote(decoded)
                 if "[" not in unquoted:
                     continue
-                if not any(kw in unquoted for kw in self.cfg.SITE_KEYWORDS):
+                if not self.cfg.match_keyword(unquoted):
                     continue
                 site_list = json.loads(unquoted)
                 for item in site_list:
-                    if not any(kw in str(item.get("name", "")) for kw in self.cfg.SITE_KEYWORDS):
+                    if not self.cfg.match_keyword(str(item.get("name", ""))):
                         continue
                     u = item.get("url", "")
                     if u:
-                        primary.append(u)
+                        _add(u)
                     for u_obj in item.get("urls", []):
                         u2 = u_obj.get("url", "")
                         if u2:
-                            primary.append(u2)
+                            _add(u2)
             except Exception:
                 continue
 
-        for m in re.finditer(r'<a\b[^>]+href="(https?://[^"]+)"[^>]*>', html):
-            tag, href = m.group(0), m.group(1)
-            if any(skip in href for skip in self.SKIP_HREF):
+        # ---- 4. 裸域名（TLD 校验 + 黑名单） ----
+        text = re.sub(r'\b[\w.\-+]+@[\w.\-]+\b', ' ', html)
+        for m in re.finditer(
+            r'(?<![\w.\-])((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,10})'
+            r'(?![\w.\-])',
+            text
+        ):
+            d = m.group(1).lower().strip('.')
+            if d.split('.')[-1] not in self.cfg.VALID_TLDS:
                 continue
-            if 'data-page=' in tag:
-                continue
-            others.append(href)
+            _add("https://" + d)
 
-        primary.extend(self._extract_bare_domains(html, trusted=trusted))
+        # ---- 5. <a href> ----
+        for m in re.finditer(r'<a\b[^>]+href=["\']([^"\']+)["\']', html, re.I):
+            _add(m.group(1))
 
-        out, seen = [], set()
-        for h in primary + backup + others:
-            base = self._final_host(h)
-            if base and base not in seen:
-                seen.add(base)
-                out.append(base)
-        return out
+        # ---- 6. 裸 URL ----
+        for m in re.finditer(r'https?://[^\s"\'<>()\[\]{},;]+', html):
+            _add(m.group(0))
 
-    def _fetch_and_report(self, src, is_publish):
-        tag = "发布" if is_publish else "导航"
-        r = self._safe_fetch(src, self.cfg.PROBE_TIMEOUT)
-        if r is None:
-            print(f"  [{tag}源失败] {src} 无响应(超时/DNS/连接失败)")
-            return None, [], []
-        print(f"  [{tag}源成功] {src} → HTTP={r.status_code} 最终URL={r.url} 长度={len(r.text or '')}")
+        # ---- 7. 种子后缀 sibling（51ds1 特有，绕过 blacklist，同源可信） ----
+        suffixes = set()
+        for u in self.cfg.SEED_HOSTS:
+            try:
+                host = urlparse(u).netloc.lower()
+                parts = host.split(".")
+                if len(parts) >= 3:
+                    suffixes.add(".".join(parts[-2:]))
+            except Exception:
+                pass
+        for suf in suffixes:
+            pat = r'(?<![\w.\-])([a-zA-Z0-9][a-zA-Z0-9\-]{0,20}\.' + re.escape(suf) + r')(?![\w.\-])'
+            for m in re.finditer(pat, html):
+                h = "https://" + m.group(1).lower()
+                hl = h.lower()
+                if any(b in hl for b in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
+                    continue
+                if h in seen:
+                    continue
+                seen.add(h)
+                hosts.append(h)
 
-        if r.status_code != 200:
-            return r, [], []
+        return hosts[:30]
 
-        text = r.text or ""
-        if self._is_blocked_page(text):
-            print(f"  [{tag}拦截] {src} 被 CloudFlare/验证页拦截 (前80字符: {text[:80]!r})")
-            return r, [], []
-
-        extracted = self._extract_hosts_from_html(text, trusted=is_publish)
-        bare = self._extract_bare_domains(text, trusted=True)
-
-        if extracted:
-            print(f"  [{tag}结构化] {src} → {len(extracted)} 个: {extracted[:3]}")
-        if bare:
-            print(f"  [{tag}裸扫] {src} → {len(bare)} 个: {bare[:3]}")
-        if not extracted and not bare:
-            print(f"  [{tag}提取为空] {src} HTML前200字符:")
-            print(f"    {text[:200]!r}")
-
-        return r, extracted, bare
-
-    def _fetch_gitlab_readme(self, src):
-        base = src.rstrip("/")
-        paths = [
-            "/-/raw/master/README.md",
-            "/-/raw/main/README.md",
-            "/raw/master/README.md",
-            "/raw/main/README.md",
-        ]
-        for p in paths:
-            url = base + p
-            r = self._safe_fetch(url, self.cfg.PROBE_TIMEOUT)
-            if r is None:
-                continue
-            if r.status_code == 200 and r.text:
-                print(f"  [gitlab raw成功] {url} 长度={len(r.text)}")
-                return r.text
-        print(f"  [gitlab raw失败] {src} 所有 raw 路径均失败")
+    def _extract_html_jump(self, html, base_url):
+        if not html:
+            return ""
+        m = self.META_REFRESH_RE.search(html)
+        if m:
+            return self._normalize_url(m.group(1), base_url)
+        m = self.JS_LOCATION_RE.search(html)
+        if m:
+            return self._normalize_url(m.group(1) or m.group(2), base_url)
         return ""
 
-    def _collect_candidates(self, cached):
+    # ---------- 跳转链追踪 ----------
+    def _resolve_publish_chain(self, start_url):
+        cur = start_url.rstrip("/") + "/"
+        visited = set()
+        last_publish = ""
         candidates = []
-        stats = {"nav_hit": 0, "pub_hit": 0, "struct": 0, "bare": 0, "seed": 0}
-
-        nav_srcs = list(self.cfg.NAV_URLS)
-        pub_srcs = list(getattr(self.cfg, "PUBLISH_URLS", []))
-
-        if nav_srcs:
-            print(f"--- 抓取导航页 {len(nav_srcs)} 个 ---")
-            for src in nav_srcs:
-                r, ext, bare = self._fetch_and_report(src, is_publish=False)
-                if r is None:
-                    continue
-                stats["nav_hit"] += 1
-                if r.url and self._final_host(r.url):
-                    candidates.append(self._final_host(r.url))
-                candidates.extend(ext)
-                stats["struct"] += len(ext)
-                candidates.extend(bare)
-                stats["bare"] += len(bare)
-
-        if pub_srcs:
-            print(f"--- 抓取发布页 {len(pub_srcs)} 个 ---")
-            for src in pub_srcs:
-                r, ext, bare = self._fetch_and_report(src, is_publish=True)
-                if r is None:
-                    continue
-                stats["pub_hit"] += 1
-                if r.url and self._final_host(r.url):
-                    candidates.append(self._final_host(r.url))
-                candidates.extend(ext)
-                stats["struct"] += len(ext)
-                candidates.extend(bare)
-                stats["bare"] += len(bare)
-
-                if 'gitlab.com' in src:
-                    readme = self._fetch_gitlab_readme(src)
-                    if readme:
-                        ext2 = self._extract_hosts_from_html(readme, trusted=True)
-                        bare2 = self._extract_bare_domains(readme, trusted=True)
-                        print(f"  [gitlab提取] 结构化={len(ext2)} 裸扫={len(bare2)}")
-                        candidates.extend(ext2)
-                        candidates.extend(bare2)
-                        stats["struct"] += len(ext2)
-                        stats["bare"] += len(bare2)
-
-        candidates.extend([u.rstrip("/") for u in self.cfg.SEED_HOSTS])
-        stats["seed"] = len(self.cfg.SEED_HOSTS)
-
-        if cached:
-            candidates.insert(0, cached["host"].rstrip("/"))
-
-        seen, urls = set(), []
-        for u in candidates:
-            u = (u or "").rstrip("/")
-            if u and u not in seen:
-                seen.add(u)
-                urls.append(u)
-        urls = urls[:self.cfg.PROBE_MAX_CANDIDATES]
-
-        print(f"[candidates] 导航 {stats['nav_hit']}/{len(nav_srcs)} | "
-              f"发布 {stats['pub_hit']}/{len(pub_srcs)} | "
-              f"结构化 {stats['struct']} | 裸扫 {stats['bare']} | "
-              f"种子 {stats['seed']} → 最终 {len(urls)} 个")
-        return urls
-
-    def resolve(self):
-        cached = self._read_cache()
-
-        if cached and self._cache_fresh(cached):
-            r = self._safe_fetch(cached["host"] + "/", self.cfg.PROBE_TIMEOUT)
-            if r is not None and r.status_code == 200:
-                ok, reason = self._site_check(r.text)
-                if ok:
-                    final = self._final_host(r.url or cached["host"]) or cached["host"]
-                    print(f"缓存有效: {cached['host']} → {final}")
-                    if final != cached["host"]:
-                        self._write_cache(final)
-                    return final
-                else:
-                    print(f"缓存失效: {cached['host']} 原因={reason}")
-            else:
-                print(f"缓存失效: {cached['host']} 无响应")
-
-        queue = self._collect_candidates(cached)
-        if not queue:
-            print("[诊断] 无任何候选域名")
-            return self._fallback(cached, "无候选")
-
-        tried = set()
-        for round_no in range(1, int(self.cfg.PROBE_MAX_ROUNDS) + 1):
-            cur = [u for u in queue if u not in tried]
-            if not cur:
-                print(f"第 {round_no} 轮无新候选")
+        for _ in range(self.cfg.MAX_JUMP + 1):
+            if not cur or cur in visited:
                 break
+            visited.add(cur)
+            r = self._fetch(cur, self.cfg.PUBLISH_TIMEOUT, allow_redirects=True)
+            if r is None or r.status_code != 200:
+                break
+            final_url = (getattr(r, "url", None) or cur).rstrip("/") + "/"
+            html = r.text or ""
+            # 命中内容站：直接作为候选返回
+            if not self._is_publish_origin(final_url) and self._site_ok(html):
+                return [final_url], ""
+            # 看起来是发布页 / 导航页：抽取候选 + 追踪跳转
+            if self._is_publish_origin(final_url) or self._looks_like_publish(html):
+                last_publish = final_url
+                candidates.extend(self._extract_candidates(html, final_url))
+                jump = self._extract_html_jump(html, final_url)
+                if jump and (jump.rstrip("/") + "/") not in visited:
+                    cur = jump
+                    continue
+                break
+            # 其他页面：抽取候选后停止
+            candidates.extend(self._extract_candidates(html, final_url))
+            break
+        seen, uniq = set(), []
+        for c in candidates:
+            c = c.rstrip("/")
+            if c and c not in seen:
+                seen.add(c)
+                uniq.append(c)
+        return uniq, last_publish
 
-            print(f"=== 第 {round_no} 轮探测: {len(cur)} 个 ===")
-            next_queue = []
+    # ---------- 主机探测 ----------
+    def _probe_one(self, host, timeout=None):
+        base = self._origin(host) or host.rstrip("/")
+        if not base:
+            return ""
+        paths = self.cfg.PROBE_PATHS or ("/",)
+        for path in paths:
+            if not path.startswith("/"):
+                path = "/" + path
+            url = base + path
+            r = self._fetch(url, timeout or self.cfg.PROBE_TIMEOUT, allow_redirects=True)
+            if r is None or r.status_code != 200:
+                continue
+            if not self._site_ok(r.text):
+                continue
+            final = self._origin(getattr(r, "url", None) or base) or base
+            if self._is_publish_origin(final):
+                continue
+            return final
+        return ""
 
-            with ThreadPoolExecutor(max_workers=min(8, len(cur))) as ex:
-                futs = {ex.submit(self._safe_fetch, u + "/", self.cfg.PROBE_TIMEOUT): u for u in cur}
-                try:
-                    for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT + 12):
-                        u = futs[f]
-                        tried.add(u)
-                        try:
-                            r = f.result()
-                        except Exception as e:
-                            print(f"  [失败] {u} 异常: {e}")
-                            continue
-                        if r is None:
-                            print(f"  [失败] {u} 无响应")
-                            continue
-                        if r.status_code != 200:
-                            print(f"  [失败] {u} HTTP={r.status_code}")
-                            loc = (r.headers or {}).get("Location", "")
-                            if loc:
-                                nh = self._final_host(loc)
-                                if nh and nh not in tried and nh not in next_queue:
-                                    next_queue.append(nh)
-                                    print(f"    ↳ Location: {nh}")
-                            continue
+    def _probe_hosts(self, hosts):
+        if not hosts:
+            return ""
+        try:
+            ex = ThreadPoolExecutor(max_workers=min(8, len(hosts)))
+        except Exception:
+            return ""
+        try:
+            futs = {ex.submit(self._probe_one, h): h for h in hosts}
+            try:
+                for f in as_completed(futs, timeout=self.cfg.PROBE_TIMEOUT + 5):
+                    try:
+                        hit = f.result()
+                    except Exception:
+                        continue
+                    if hit:
+                        self.log.info("[探测] 命中 %s", hit)
+                        for x in futs:
+                            x.cancel()
+                        return hit
+            except Exception:
+                pass
+        finally:
+            try:
+                ex.shutdown(wait=False)
+            except Exception:
+                pass
+        return ""
 
-                        ok, reason = self._site_check(r.text)
-                        if ok:
-                            final = self._final_host(r.url or u) or u
-                            self._write_cache(final)
-                            print(f"  [成功] {final}" + (f" (来自 {u})" if final != u else ""))
-                            return final
+    # ---------- 缓存 ----------
+    def _read_cache(self, key, field):
+        if not self.cache_get:
+            return ""
+        try:
+            raw = self.cache_get(key)
+        except Exception:
+            return ""
+        if not raw:
+            return ""
+        if isinstance(raw, bytes):
+            raw = raw.decode("utf-8", "ignore")
+        if isinstance(raw, dict):
+            return str(raw.get(field) or "").strip()
+        s = str(raw).strip()
+        if s.startswith("{"):
+            try:
+                return str(json.loads(s).get(field) or "").strip()
+            except Exception:
+                return ""
+        return s
 
-                        print(f"  [不匹配] {u} 原因={reason} 长度={len(r.text or '')}")
-                        for d in self._extract_hosts_from_html(r.text or ""):
-                            if d not in tried and d not in next_queue:
-                                next_queue.append(d)
-                                print(f"    ↳ 结构化: {d}")
-                        for d in self._extract_bare_domains(r.text or "", trusted=False):
-                            if d not in tried and d not in next_queue:
-                                next_queue.append(d)
-                                print(f"    ↳ 裸扫: {d}")
-                except Exception as e:
-                    LOG.debug("并发异常: %s", e)
+    def _write_cache(self, key, data):
+        if not self.cache_set or not data:
+            return
+        try:
+            d = dict(data)
+            d.setdefault("ts", int(time.time()))
+            self.cache_set(key, json.dumps(d))
+        except Exception:
+            pass
 
-            for d in next_queue:
-                if d not in tried and d not in queue:
-                    queue.append(d)
-            if round_no < self.cfg.PROBE_MAX_ROUNDS and next_queue:
-                print(f"第 {round_no} 轮结束，新增 {len(next_queue)} 个，进下一轮")
+    # ---------- 总入口 ----------
+    def resolve(self):
+        # 1) HOST 缓存
+        cached_host = self._read_cache(self.cfg.HOST_CACHE_KEY, "host")
+        if cached_host and not self._is_publish_origin(cached_host):
+            hit = self._probe_one(cached_host, self.cfg.FAST_TIMEOUT)
+            if hit:
+                self.log.info("[HOST缓存] 有效: %s", hit)
+                if hit != cached_host:
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+            self.log.info("[HOST缓存] 失效: %s", cached_host)
 
-        print(f"[诊断] 已试 {len(tried)} 个域名，全部失败")
-        print(f"[诊断] 排查：")
-        print(f"  1) 日志里 [源失败] → 该源无法访问（网络/DNS/需梯子）")
-        print(f"  2) 日志里 [拦截] → CloudFlare 5秒盾，需换源")
-        print(f"  3) 日志里 [提取为空] → 抓到了但没提取到域名，看打印的HTML片段")
-        print(f"  4) 日志里 [不匹配] → 候选域名有效但不是主站，改 SITE_KEYWORDS")
-        return self._fallback(cached, "所有轮失败")
+        # 2) PUB 缓存
+        pub_cached = self._read_cache(self.cfg.PUB_CACHE_KEY, "pub")
+        if pub_cached:
+            r = self._fetch(pub_cached.rstrip("/") + "/",
+                            self.cfg.FAST_TIMEOUT, allow_redirects=True)
+            if r is not None and r.status_code == 200:
+                final_url = (getattr(r, "url", None) or pub_cached).rstrip("/")
+                if not self._is_publish_origin(final_url) and self._site_ok(r.text):
+                    self.log.info("[PUB缓存] 直达内容站: %s", final_url)
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": final_url})
+                    return final_url
+                hit = self._probe_hosts(
+                    self._extract_candidates(r.text or "", final_url))
+                if hit:
+                    self.log.info("[PUB缓存] %s → 命中 %s", pub_cached, hit)
+                    self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                    return hit
+            self.log.info("[PUB缓存] 失效: %s", pub_cached)
 
-    def _fallback(self, cached, reason):
-        if cached:
-            print(f"使用过期缓存: {cached['host']}")
-            return cached["host"]
-        if getattr(self.cfg, "FALLBACK_HOST", None):
-            print(f"【警告】回退 FALLBACK_HOST: {self.cfg.FALLBACK_HOST}")
-            return self.cfg.FALLBACK_HOST.rstrip("/")
+        # 3) SEED_HOSTS —— 三级直达内容站，最先探测
         if self.cfg.SEED_HOSTS:
-            print(f"【警告】回退 SEED[0]: {self.cfg.SEED_HOSTS[0]}")
-            return self.cfg.SEED_HOSTS[0].rstrip("/")
-        print(f"【错误】域名探测彻底失败: {reason}")
+            self.log.info("[SEED] 探测 %d 个直达内容站", len(self.cfg.SEED_HOSTS))
+            hit = self._probe_hosts(list(self.cfg.SEED_HOSTS))
+            if hit:
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 4) NAV_URLS + PUBLISH_URLS —— 导航/发布页（51ds1 的 NAV 等同发布页）
+        all_publish = list(getattr(self.cfg, "NAV_URLS", [])) + list(self.cfg.PUBLISH_URLS)
+        for pub_url in all_publish:
+            self.log.info("[发布页] 解析: %s", pub_url)
+            cands, pub_final = self._resolve_publish_chain(pub_url)
+            if pub_final:
+                self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
+            hit = self._probe_hosts(cands)
+            if hit:
+                self.log.info("[发布页] 命中: %s", hit)
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 5) SECONDARY_PUBLISH_URLS —— 一级跳转域名
+        for fb_url in self.cfg.SECONDARY_PUBLISH_URLS:
+            self.log.info("[一级跳转] 解析: %s", fb_url)
+            cands, pub_final = self._resolve_publish_chain(fb_url)
+            if pub_final:
+                self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
+            hit = self._probe_hosts(cands)
+            if hit:
+                self.log.info("[一级跳转] 命中: %s", hit)
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+
+        # 6) 回退
+        if cached_host and not self._is_publish_origin(cached_host):
+            self.log.warning("[回退] 过期 HOST 缓存: %s", cached_host)
+            return cached_host
+        if self.cfg.FALLBACK_HOST:
+            fb = self.cfg.FALLBACK_HOST.rstrip("/")
+            self.log.warning("[回退] FALLBACK_HOST: %s", fb)
+            return fb
+        if self.cfg.SEED_HOSTS:
+            fb = self.cfg.SEED_HOSTS[0].rstrip("/")
+            self.log.warning("[回退] SEED[0]: %s", fb)
+            return fb
+        self.log.error("[失败] 未解析到可用内容站")
         return ""
 
 
 # ==================================================================
-# ③ 主爬虫基类
+# ③ 主爬虫基类（51ds1 原有功能全部保留）
 # ==================================================================
 class BaseMultiDomainSpider(BaseSpider):
-    CONFIG = SiteConfig
+    CONFIG = Config
 
     def __init__(self, extend="", *a, **kw):
         try:
@@ -656,9 +672,15 @@ class BaseMultiDomainSpider(BaseSpider):
         self.proxies, self.host, self._img_cache = {}, "", {}
 
     def init(self, extend=""):
+        """
+        简化版：只处理 extend 手动 host；其余交给 auto_install 的 _inject 统一注入。
+        （51ds1 原 DomainResolver 调用已由 PublishResolver + auto_install 取代）
+        """
         try:
             self.extend_raw = extend
-            self.proxies = json.loads(extend) if extend and isinstance(extend, str) and extend.startswith("{") else {}
+            self.proxies = (json.loads(extend)
+                            if extend and isinstance(extend, str)
+                            and extend.startswith("{") else {})
         except Exception:
             self.proxies = {}
         self.headers = dict(self.CONFIG.HEADERS)
@@ -680,18 +702,12 @@ class BaseMultiDomainSpider(BaseSpider):
                 manual_host = "https://" + manual_host
             print(f"【extend 指定】使用域名: {manual_host}")
             self.host = manual_host
-        else:
-            resolver = DomainResolver(
-                self.CONFIG, self._get,
-                cache_get=getattr(self, "getCache", None),
-                cache_set=getattr(self, "setCache", None),
-                cache_del=getattr(self, "delCache", None),
-            )
-            self.host = resolver.resolve()
 
         if self.host:
             self.headers.update({"Origin": self.host, "Referer": self.host + "/"})
-        print(f"使用站点: {self.host}")
+            print(f"使用站点: {self.host}")
+        else:
+            print("使用站点: (由 auto_install 自动探测注入)")
 
     def getName(self):          return "🌈 51大赛|多域自愈版"
     def manualVideoCheck(self): return False
@@ -747,6 +763,7 @@ class BaseMultiDomainSpider(BaseSpider):
         seen.add(new)
         return new
 
+    # ---------- 首页/分类/搜索 ----------
     def homeContent(self, filter=False):
         if not self.host:
             print("[homeContent] self.host 为空，直接返回空列表")
@@ -757,11 +774,8 @@ class BaseMultiDomainSpider(BaseSpider):
             return {"class": [], "list": []}
         lst = self._parse_list(data(self.CONFIG.SEL_ARTICLE_HOME))
         if not lst:
-            print(f"[homeContent] 列表解析为空，HTML长度={len(r.text or '')}，检查 SEL_ARTICLE_HOME")
-        return {
-            "class": self._parse_classes(data),
-            "list":  lst,
-        }
+            print(f"[homeContent] 列表解析为空，HTML长度={len(r.text or '')}")
+        return {"class": self._parse_classes(data), "list": lst}
 
     def homeVideoContent(self):
         if not self.host:
@@ -880,6 +894,7 @@ class BaseMultiDomainSpider(BaseSpider):
             return {"list": [], "page": pg, "pagecount": 9999}
         return {"list": self._parse_list(data("article")), "page": pg, "pagecount": 9999}
 
+    # ---------- 详情 ----------
     def detailContent(self, ids):
         vid = str(ids[0] if isinstance(ids, (list, tuple)) else ids)
         if not self.host:
@@ -905,490 +920,4 @@ class BaseMultiDomainSpider(BaseSpider):
 
     def _from_dplayer(self, data):
         out, used = [], set()
-        for i, k in enumerate(data(self.CONFIG.SEL_PLAYER).items(), 1):
-            try:
-                cfg = json.loads(k.attr("data-config") or "{}")
-                url = cfg.get("video", {}).get("url", "")
-                if not url:
-                    continue
-                base = self._near_heading(k) or "视频%d" % i
-                out.append("%s$%s" % (self._unique(base, used), url))
-            except Exception:
-                continue
-        return out
-
-    def _from_links(self, data):
-        out, used = [], set()
-        for i, link in enumerate(data(self.CONFIG.SEL_CONTENT)("a").items(), 1):
-            txt = (link.text() or "").strip()
-            href = link.attr("href")
-            if not href:
-                continue
-            if not (any(kw in txt for kw in self.CONFIG.LINK_KEYWORDS) or
-                    any(re.search(p, href, re.I) for p in self.CONFIG.LINK_URL_PATTERNS)):
-                continue
-            name = (txt.replace("点击观看：", "").replace("点击观看", "").strip() or "视频%d" % i)
-            out.append("%s$%s" % (self._unique(name, used), self._abs(href)))
-        return out
-
-    @staticmethod
-    def _near_heading(k, levels=4):
-        p = k.parents().eq(0)
-        for _ in range(levels):
-            if not p:
-                break
-            h = p.find("h2, h3, h4").eq(0).text().strip()
-            if h:
-                return h
-            p = p.parents().eq(0)
-        return ""
-
-    def _extract_content(self, data):
-        tags = []
-        for k in data(self.CONFIG.SEL_TAGS).items():
-            t, h = (k.text() or "").strip(), k.attr("href")
-            if t and h:
-                tags.append("[a=cr:%s/]%s[/a]" % (json.dumps({"id": self._abs(h), "name": t}), t))
-        if tags:
-            return " ".join(tags) + "\n\n" + (data(self.CONFIG.SEL_SUMMARY).text() or "")[:150]
-        return data(self.CONFIG.SEL_TITLE).text() or "未命名"
-
-    def _parse_pic(self, k):
-        return self._extract_img(k("script").text(), k)
-
-    def _parse_date(self, k):
-        t = k("time").text()
-        if t:
-            return t.strip()
-        full = k.text()
-        m = re.search(r"(\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日)", full)
-        if not m:
-            m = re.search(r"(\d{4}-\d{1,2}-\d{1,2})", full)
-        return m.group(1) if m else ""
-
-    def _extract_img(self, text, elem=None):
-        if m := re.search(r"loadBannerDirect\('([^']+)'", text or ""):
-            return self._proc_url(m.group(1))
-        html = elem.outer_html() if hasattr(elem, "outer_html") else str(elem or "")
-        html = html.replace("&quot;", '"').replace("&apos;", "'").replace("&amp;", "&")
-        for pat in (
-            r"(data:image/[a-zA-Z0-9+/=;,]+)",
-            r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp))',
-            r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)',
-        ):
-            m = re.search(pat, html, re.I)
-            if m:
-                return self._proc_url(m.group(1))
-        return ""
-
-    def _proc_url(self, url):
-        if not url:
-            return ""
-        url = url.strip("'\" ")
-        if url.startswith("data:"):
-            try:
-                _, b64s = url.split(",", 1)
-                raw = b64decode(b64s)
-                if not self._is_image(raw):
-                    raw = self.aesimg(raw)
-                key = hashlib.md5(raw).hexdigest()
-                self._img_cache[key] = raw
-                return "%s&type=cache&key=%s" % (self.getProxyUrl(), key)
-            except Exception:
-                return ""
-        return "%s&url=%s&type=img" % (self.getProxyUrl(), self.e64(self._abs(url)))
-
-    @staticmethod
-    def _is_image(b):
-        return (b.startswith(b"\xff\xd8") or b.startswith(b"\x89PNG") or b.startswith(b"GIF8"))
-
-    def aesimg(self, data):
-        if len(data) < 16:
-            return data
-        for key, iv in self.CONFIG.IMG_AES_KEYS:
-            if iv:
-                try:
-                    dec = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(data), 16)
-                    if self._is_image(dec):
-                        return dec
-                except Exception:
-                    pass
-            try:
-                dec = unpad(AES.new(key, AES.MODE_ECB).decrypt(data), 16)
-                if self._is_image(dec):
-                    return dec
-            except Exception:
-                pass
-        return data
-
-    def playerContent(self, flag, id, vipFlags=None):
-        parse = 0 if self.isVideoFormat(id) else 1
-        url = self.proxy(id) if ".m3u8" in id else id
-        return {"parse": parse, "url": url, "header": self.headers}
-
-    def proxy(self, data, kind="m3u8"):
-        if data and self.proxies:
-            return "%s&url=%s&type=%s" % (self.getProxyUrl(), self.e64(data), kind)
-        return data
-
-    def localProxy(self, param):
-        try:
-            t = param.get("type")
-            if t == "cache":
-                d = self._img_cache.get(param.get("key"))
-                return [200, "image/jpeg", d] if d else [404, "text/plain", b"Expired"]
-            if t == "img":
-                raw = param.get("url") or ""
-                real = raw if raw.startswith("http") else self.d64(raw)
-                res = self._get(real, timeout=10)
-                return [200, "image/jpeg", self.aesimg(res.content)] if res else [404, "text/plain", b""]
-            if t == "m3u8":
-                return self._m3_proxy(param.get("url"))
-            return self._ts_proxy(param.get("url"))
-        except Exception:
-            return [404, "text/plain", b""]
-
-    def _m3_proxy(self, url):
-        real = url if url.startswith("http") else self.d64(url)
-        res = self._get(real)
-        if res is None:
-            return [404, "text/plain", b""]
-        base = res.url.rsplit("/", 1)[0]
-        out, iskey = [], True
-        for line in res.text.split("\n"):
-            if iskey and 'URI="' in line:
-                m = re.search(r'URI="([^"]*)"', line)
-                if m:
-                    out.append(re.sub(r'URI="[^"]*"',
-                                      'URI="%s"' % self.proxy(m.group(1), "mkey"), line))
-                    iskey = False
-                    continue
-            if "#EXT" not in line and line.strip():
-                if not line.startswith("http"):
-                    line = "%s/%s" % (base, line)
-                out.append(self.proxy(line, "ts"))
-            else:
-                out.append(line)
-        return [200, "application/vnd.apple.mpegurl", "\n".join(out)]
-
-    def _ts_proxy(self, url):
-        real = url if url.startswith("http") else self.d64(url)
-        res = self._get(real)
-        return [200, "video/mp2t", res.content] if res else [404, "text/plain", b""]
-
-
-# ==================================================================
-# ④ 具体站点类
-# ==================================================================
-class Spider(BaseMultiDomainSpider):
-    CONFIG = SiteConfig
-
-    def getName(self):
-        return "🌈 51大赛|多域自愈版"
-
-
-# ==================================================================
-# ⑤ 播放源聚合扩展（v7 原样保留）
-# ==================================================================
-def _install_playlist_extension(_C):
-    if getattr(_C, "_pl_patched", False):
-        return _C
-    _C._pl_patched = True
-    _orig_init   = getattr(_C, "init", None)
-    _orig_home   = getattr(_C, "homeContent", None)
-    _orig_homev  = getattr(_C, "homeVideoContent", None)
-    _orig_cate   = getattr(_C, "categoryContent", None)
-    _orig_detail = getattr(_C, "detailContent", None)
-    _orig_search = getattr(_C, "searchContent", None)
-    _orig_searchp= getattr(_C, "searchContentPage", None)
-    _orig_player = getattr(_C, "playerContent", None)
-
-    def _ensure(self):
-        if not hasattr(self, "page_cache"):
-            self.page_cache, self.page_index, self.page_keys, self._src_cache = {}, {}, [], {}
-
-    def _clean(s): return str(s or "").replace("$", " ").replace("#", " ").strip()
-
-    def _enc(s):
-        try: return quote(str(s or ""), safe="")
-        except Exception: return str(s or "")
-
-    def _dec(s):
-        try: return unquote(str(s or ""))
-        except Exception: return str(s or "")
-
-    def _cache_page(self, key, items):
-        _ensure(self)
-        out = [x for x in (items or []) if isinstance(x, dict) and x.get("vod_id")]
-        if not out:
-            return
-        self.page_cache[key] = out
-        if key in self.page_keys:
-            self.page_keys.remove(key)
-        self.page_keys.append(key)
-        for it in out:
-            self.page_index[str(it["vod_id"])] = key
-        while len(self.page_keys) > 30:
-            self.page_cache.pop(self.page_keys.pop(0), None)
-
-    def _page_of(self, vid):
-        _ensure(self)
-        key = self.page_index.get(str(vid))
-        return list(self.page_cache.get(key, [])) if key in self.page_cache else []
-
-    def _as_result(r):
-        if r is None:
-            return {}
-        if isinstance(r, dict):
-            return r
-        if isinstance(r, (bytes, bytearray)):
-            r = r.decode("utf-8", "ignore")
-        if isinstance(r, str):
-            s = r.strip()
-            if s[:1] in "{[": 
-                try:
-                    return json.loads(s)
-                except Exception:
-                    return {}
-        return {}
-
-    def _split_sources(vod):
-        fr = str((vod or {}).get("vod_play_from") or "").split("$$$")
-        ur = str((vod or {}).get("vod_play_url") or "").split("$$$")
-        while len(ur) < len(fr):
-            ur.append("")
-        src = []
-        for i, name in enumerate(fr):
-            parts = []
-            for p in (ur[i] or "").split("#"):
-                if not p:
-                    continue
-                n, u = p.split("$", 1) if "$" in p else (str(i + 1), p)
-                parts.append((_clean(n), u))
-            src.append((_clean(name) or "线路%d" % (i + 1), parts))
-        return [x for x in src if x[1]]
-
-    def _call_detail(self, vid):
-        if not _orig_detail:
-            return {}
-        try:
-            return _as_result(_orig_detail(self, [vid]))
-        except TypeError:
-            try:
-                return _as_result(_orig_detail(self, vid))
-            except Exception:
-                return {}
-        except Exception:
-            return {}
-
-    def _load_src(self, vid):
-        _ensure(self)
-        vid = str(vid)
-        if vid in self._src_cache:
-            return self._src_cache[vid]
-        r = self._pl_call_detail(vid)
-        vod = ((r.get("list") or [None])[0]) or {}
-        src = _split_sources(vod)
-        self._src_cache[vid] = src
-        return src
-
-    def _item_parts(self, it, src_idx, current_sources, current_vid):
-        iid = str(it.get("vod_id") or "")
-        if not iid:
-            return []
-        name = _clean(it.get("vod_name") or iid) or iid
-        if iid == str(current_vid):
-            eps = []
-            if current_sources:
-                eps = (current_sources[src_idx][1]
-                       if src_idx < len(current_sources) and current_sources[src_idx][1]
-                       else current_sources[0][1])
-            if len(eps) > 1:
-                out = []
-                for i, (en, u) in enumerate(eps):
-                    out.append("%s$%s" % (_clean("%s %s" % (name, en or "%02d" % (i + 1))), u))
-                return out
-            if eps:
-                return ["%s$%s" % (name, eps[0][1])]
-            return ["%s$nid:%s" % (name, _enc(iid))]
-        return ["%s$nid:%s" % (name, _enc(iid))]
-
-    def _apply_playlist(self, vid, vod, items):
-        sources = _split_sources(vod)
-        _ensure(self)
-        self._src_cache[str(vid)] = sources
-        if not items:
-            return vod
-        ordered = [x for x in items if str(x.get("vod_id")) == str(vid)]
-        ordered += [x for x in items if str(x.get("vod_id")) != str(vid)]
-        plist, seen = [], set()
-        for it in ordered:
-            iid = str(it.get("vod_id") or "")
-            if not iid or iid in seen:
-                continue
-            seen.add(iid)
-            plist.append(it)
-        if not plist:
-            return vod
-        if not sources:
-            sources = [("线路1", [("播放", "nid:%s" % _enc(vid))])]
-        pf, pu = [], []
-        for i, (sname, _e) in enumerate(sources):
-            parts = []
-            for it in plist:
-                parts.extend(self._pl_item_parts(it, i, sources, vid))
-            if not parts:
-                continue
-            pf.append(sname or "线路%d" % (i + 1))
-            pu.append("#".join(parts))
-        if not pf:
-            return vod
-        vod = dict(vod)
-        vod["vod_play_from"] = "$$$".join(pf)
-        vod["vod_play_url"]  = "$$$".join(pu)
-        return vod
-
-    def init(self, *a, **kw):
-        _ensure(self)
-        if _orig_init:
-            return _orig_init(self, *a, **kw)
-
-    def homeContent(self, *a, **kw):
-        _ensure(self)
-        r = _orig_home(self, *a, **kw) if _orig_home else {}
-        try: _cache_page(self, ("home",), _as_result(r).get("list"))
-        except Exception: pass
-        return r
-
-    def homeVideoContent(self, *a, **kw):
-        _ensure(self)
-        r = _orig_homev(self, *a, **kw) if _orig_homev else {"list": []}
-        try: _cache_page(self, ("homev",), _as_result(r).get("list"))
-        except Exception: pass
-        return r
-
-    def categoryContent(self, *a, **kw):
-        _ensure(self)
-        r = _orig_cate(self, *a, **kw) if _orig_cate else {"list": []}
-        try:
-            tid = a[0] if a else kw.get("tid", "")
-            pg  = a[1] if len(a) > 1 else kw.get("pg", "1")
-            ext = a[3] if len(a) > 3 else kw.get("extend", "")
-            _cache_page(self, ("cate", str(tid), str(pg), str(ext)),
-                        _as_result(r).get("list"))
-        except Exception: pass
-        return r
-
-    def searchContent(self, *a, **kw):
-        _ensure(self)
-        if not _orig_search:
-            return {"list": []}
-        r = _orig_search(self, *a, **kw)
-        try:
-            key = a[0] if a else kw.get("key", "")
-            pg  = a[2] if len(a) > 2 else kw.get("pg", "1")
-            _cache_page(self, ("search", str(key), str(pg)), _as_result(r).get("list"))
-        except Exception: pass
-        return r
-
-    def searchContentPage(self, *a, **kw):
-        _ensure(self)
-        if not _orig_searchp:
-            return {"list": []}
-        r = _orig_searchp(self, *a, **kw)
-        try:
-            key = a[0] if a else kw.get("key", "")
-            pg  = a[2] if len(a) > 2 else kw.get("page", kw.get("pg", "1"))
-            _cache_page(self, ("searchp", str(key), str(pg)), _as_result(r).get("list"))
-        except Exception: pass
-        return r
-
-    def detailContent(self, ids, *a, **kw):
-        _ensure(self)
-        if isinstance(ids, (list, tuple)):
-            vid = str(ids[0]) if ids else ""
-            call_ids = list(ids)
-        else:
-            vid = str(ids)
-            call_ids = [vid]
-        if vid.startswith("nid:"):
-            vid = _dec(vid[4:])
-            call_ids[0] = vid
-        cached = _page_of(self, vid)
-        if _orig_detail:
-            try:
-                r = _orig_detail(self, call_ids, *a, **kw)
-            except TypeError:
-                r = _orig_detail(self, call_ids)
-        else:
-            r = {"list": []}
-        try:
-            rr = _as_result(r)
-            lst = rr.get("list") or []
-            if not lst or not isinstance(lst[0], dict):
-                return r
-            vod = dict(lst[0])
-            vod["vod_id"] = str(vod.get("vod_id") or vid)
-            if not vod.get("vod_name") and cached:
-                hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
-                if hit:
-                    vod["vod_name"] = hit.get("vod_name") or vid
-            if cached:
-                vod = self._pl_apply_playlist(vid, vod, cached)
-            rr = dict(rr)
-            rr["list"] = [vod]
-            if isinstance(r, dict) or r is None:
-                return rr
-            try:
-                return json.dumps(rr, ensure_ascii=False)
-            except Exception:
-                return rr
-        except Exception:
-            return r
-
-    def playerContent(self, flag, id, vipFlags=None, *a, **kw):
-        _ensure(self)
-        s = str(id)
-        if s.startswith("nid:"):
-            vid = _dec(s[4:])
-            sources = self._pl_load_src(vid)
-            real = ""
-            if sources:
-                picked = None
-                for name, eps in sources:
-                    if str(name) == str(flag) and eps:
-                        picked = eps
-                        break
-                if not picked:
-                    picked = sources[0][1]
-                if picked:
-                    real = picked[0][1]
-            id = real if real and not str(real).startswith("nid:") else vid
-        if not _orig_player:
-            return {"parse": 0, "url": id}
-        try:
-            return _orig_player(self, flag, id, vipFlags, *a, **kw)
-        except TypeError:
-            try:
-                return _orig_player(self, flag, id, vipFlags)
-            except TypeError:
-                return _orig_player(self, flag, id)
-
-    _C._pl_call_detail    = _call_detail
-    _C._pl_load_src       = _load_src
-    _C._pl_item_parts     = _item_parts
-    _C._pl_apply_playlist = _apply_playlist
-    if _orig_init:    _C.init              = init
-    if _orig_home:    _C.homeContent       = homeContent
-    if _orig_homev:   _C.homeVideoContent  = homeVideoContent
-    if _orig_cate:    _C.categoryContent   = categoryContent
-    if _orig_search:  _C.searchContent     = searchContent
-    if _orig_searchp: _C.searchContentPage = searchContentPage
-    if _orig_detail:  _C.detailContent     = detailContent
-    if _orig_player:  _C.playerContent     = playerContent
-    return _C
-
-try:
-    _install_playlist_extension(Spider)
-except Exception:
-    pass
+        for i,
