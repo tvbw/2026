@@ -3,6 +3,7 @@
 51大赛 · 使用【导航探测标准模板v2】域名自愈，原有网页/目录/播放业务逻辑完全保留
 源文件：51cg1.py
 变更：移除原有自定义PublishResolver，接入标准模板PublishResolver+auto_install；网址沿用51cg1原始配置，业务解析全部不动
+修复：_extract_img 对齐 51cg2 getimg 逻辑（去掉 gif、data:image 优先、去掉 lazy-load 属性直取）
 """
 import json
 import re
@@ -197,7 +198,7 @@ class Config:
         "Connection": "keep-alive",
         "Cache-Control": "no-cache",
     }
-    
+
 # ==================================================================
 # ②【完整复制导航探测标准模板】PublishResolver，零修改
 # ==================================================================
@@ -660,9 +661,8 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# ④ Spider类：全部沿用51cg1业务代码；删除旧PublishResolver、删除get_working_host方法
-# init本体仅重置缓存，探测逻辑交给auto_install的patched_init接管
-# 二级目录平铺解析、列表、详情、播放、图片解密、搜索全部原样不动
+# ④ Spider类：全部沿用51cg1业务代码
+# 修复点：_extract_img 完全对齐 51cg2 getimg —— data:image 优先、URL 排除 gif
 # ==================================================================
 class Spider(BaseSpider):
     CONFIG = Config
@@ -1175,6 +1175,7 @@ class Spider(BaseSpider):
             m = re.search(r"(\d{4}-\d{1,2}-\d{1,2})", full)
         return m.group(1) if m else ""
     def _extract_img(self, elem):
+        """对齐 51cg2 getimg：data:image 优先、URL 正则排除 gif、url() 兜底"""
         if elem is None:
             return ""
         try:
@@ -1183,34 +1184,23 @@ class Spider(BaseSpider):
             text = ""
         if m := re.search(r"loadBannerDirect\('([^']+)'", text):
             return self._proc_url(m.group(1))
-        img = elem if elem.is_("img") else elem("img").eq(0)
-        if img:
-            for attr in ("data-xkrkllgl", "data-src", "data-original",
-                         "data-lazy-src", "data-echo", "data-url"):
-                v = img.attr(attr)
-                if v and not str(v).startswith("data:"):
-                    return self._proc_url(v)
-            v = img.attr("src")
-            if v and str(v).startswith("data:"):
-                return self._proc_url(v)
-            if v and not str(v).startswith("data:"):
-                return self._proc_url(v)
         try:
             html = elem.outer_html() if hasattr(elem, "outer_html") else str(elem)
         except Exception:
             html = str(elem or "")
+        if not html:
+            return ""
         html = (html.replace("&quot;", '"')
                     .replace("&apos;", "'")
                     .replace("&amp;", "&"))
-        m = re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp|gif))', html, re.I)
-        if m:
+        if "data:image" in html:
+            if m := re.search(r"(data:image/[a-zA-Z0-9+/=;,]+)", html):
+                return self._proc_url(m.group(1))
+        if m := re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp))', html, re.I):
             return self._proc_url(m.group(1))
-        m = re.search(r"(data:image/[a-zA-Z0-9+/=;,]+)", html)
-        if m:
-            return self._proc_url(m.group(1))
-        m = re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)', html, re.I)
-        if m:
-            return self._proc_url(m.group(1))
+        if "url(" in html:
+            if m := re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)', html, re.I):
+                return self._proc_url(m.group(1))
         return ""
     def _proc_url(self, url):
         if not url:
