@@ -106,6 +106,17 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
+      "key": "🔞SUPJAV1",
+      "name": "🔞SUPJAV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/supjav.py"
+    },
+    {
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
       "type": 3,
@@ -1989,39 +2000,6 @@
         "ratio": 1.66
       },
       "api": "http://pglblb.test.upcdn.net/2026py/202610-test/麻豆影院-a354cf68196c.py"
-    },
-    {
-      "key": "🔞SUPJAV1",
-      "name": "🔞SUPJAV1",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/supjav.py"
-    },
-    {
-      "key": "🍁[Aure][影¹⁸]SUPJAV",
-      "name": "🍁[Aure][影¹⁸]SUPJAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/Film-TV/main/File/py/Abalone/[Aure][影¹⁸]SUPJAV.py"
-    },
-    {
-      "key": "🍁[Aure][影¹⁸]SupjavWP",
-      "name": "🍁[Aure][影¹⁸]SupjavWP",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/Film-TV/main/File/py/Abalone/[Aure][影¹⁸]SupjavWP.py"
     },
     {
       "key": "17黑料",
