@@ -56,16 +56,19 @@
       "filterable": 1
     },
     {
-      "key": "ss采集聚合",
-      "name": "5❤️ss采集聚合｜🔞",
+      "key": "香蕉5区test",
+      "name": "🔞️香蕉5区test【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
     },
     {
       "key": "51吃瓜导航直达版",
@@ -101,18 +104,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
-    },
-    {
-
-      "key": "连播18AV",
-      "name": "❤️连播18AV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
     },
     {
       "key": "csp_xbpq_禁片天堂1",
@@ -182,6 +173,42 @@
         "type": "rect",
         "ratio": 1.6
       }
+    },
+    {
+      "key": "搜AV资源",
+      "name": "🔞搜AV资源",
+      "type": 1,
+      "api": "https://souavzy.net/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "桃花资源",
+      "name": "🔞桃花资源",
+      "type": 1,
+      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "森林资源",
+      "name": "🔞森林资源",
+      "type": 1,
+      "api": "https://slapibf.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "ss采集聚合",
+      "name": "5❤️ss采集聚合｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
     },
     {
       "key": "🍁麻豆视频",
@@ -262,22 +289,7 @@
       "quickSearch": 1
     },
     {
-      "key": "搜AV资源",
-      "name": "🔞搜AV资源",
-      "type": 1,
-      "api": "https://souavzy.net/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "森林资源",
-      "name": "🔞森林资源",
-      "type": 1,
-      "api": "https://slapibf.com/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
+
       "key": "jkun资源",
       "name": "🔞jkun资源",
       "type": 1,
@@ -292,29 +304,6 @@
       "api": "https://ckbh1.xyz/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
-    },
-    {
-      "key": "桃花资源",
-      "name": "🔞桃花资源",
-      "type": 1,
-      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "香蕉5区test",
-      "name": "🔞️香蕉5区test【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
     },
     {
       "key": "91JAV最终版",
@@ -354,6 +343,17 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Cam4.py"
+    },
+    {
+      "key": "连播18AV",
+      "name": "❤️连播18AV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
     },
     {
       "key": "py_4K_fullhd-fullhd3",
