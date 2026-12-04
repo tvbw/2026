@@ -262,18 +262,18 @@
       "quickSearch": 1
     },
     {
-      "key": "桃花资源",
-      "name": "🔞桃花资源",
+      "key": "搜AV资源",
+      "name": "🔞搜AV资源",
       "type": 1,
-      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "api": "https://souavzy.net/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
     },
     {
-      "key": "天美资源",
-      "name": "🔞天美资源",
+      "key": "森林资源",
+      "name": "🔞森林资源",
       "type": 1,
-      "api": "https://tmzyz.com/api.php/provide/vod/mm3u8/",
+      "api": "https://slapibf.com/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
     },
@@ -294,18 +294,14 @@
       "quickSearch": 1
     },
     {
-      "key": "FULLHD1",
-      "name": "❤️FULLHD【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Fullhd.py"
+      "key": "桃花资源",
+      "name": "🔞桃花资源",
+      "type": 1,
+      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
     },
     {
-
       "key": "香蕉5区test",
       "name": "🔞️香蕉5区test【🔞】",
       "type": 3,
