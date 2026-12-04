@@ -254,10 +254,26 @@
       "filterable": 0
     },
     {
+      "key": "鲨鱼资源",
+      "name": "🔞鲨鱼资源",
+      "type": 1,
+      "api": "https://shayuzy5.com/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
       "key": "桃花资源",
       "name": "🔞桃花资源",
       "type": 1,
       "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "天美资源",
+      "name": "🔞天美资源",
+      "type": 1,
+      "api": "https://tmzyz.com/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
     },
