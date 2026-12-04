@@ -1,10 +1,17 @@
 # -*- coding: utf-8 -*-
 """
-91吃瓜 · 修复版 v2
+91吃瓜 · 修复版 v3
 修复：
-1) 导航自愈（PublishResolver，最新网址）
-2) 海报图片：background-image + data URI 直通（根因修复）
-3) 二级目录：多选择器 + 遍历所有 a + 正则全量兜底
+1) 导航自愈（PublishResolver，最新网址，问题一已解决，保持不变）
+2) 海报图片（根因修复）：
+   - 参考同源代码：从卡片 outer_html 直接正则提取（loadBannerDirect → data:image → http → url(...)）
+   - ★ data URI 解码 + AES 尝试 + 缓存 + 返回 &type=cache&key=xxx 代理 URL
+     （不再直接返回 data URI，因为播放器 UI 不支持）
+   - 普通 URL 走 &url=<b64>&type=img 代理（带 Referer/Origin）
+3) 二级目录（根因修复）：
+   - 遍历所有导航选择器内**所有** <a>（不只第一个，不提前 break）
+   - _add 宽容处理相对链接
+   - 正则从完整 HTML 全量兜底 /category/ /tag/ /vodtype/ 等
 """
 import json
 import re
@@ -46,17 +53,17 @@ if not LOG.handlers:
 
 
 # ==================================================================
-# ① 站点配置
+# ① 站点配置（最新 91cg 可用网址）
 # ==================================================================
 class Config:
     SITE_NAME            = "91吃瓜"
     SITE_KEYWORDS        = ["91吃瓜", "91cg"]
     PLAY_FROM            = "91吃瓜"
     PLAY_FALLBACK_TITLE  = "91吃瓜"
-    HOST_CACHE_KEY       = "cg91_host_v3"
-    PUB_CACHE_KEY        = "cg91_pub_v3"
+    HOST_CACHE_KEY       = "cg91_host_v4"
+    PUB_CACHE_KEY        = "cg91_pub_v4"
 
-    # 最新 91cg 可用网址 · 三层
+    # 三层域名（最新可用）
     SEED_HOSTS = [
         "https://d1rekbxpsbjh1x.cloudfront.net/",
     ]
@@ -85,13 +92,6 @@ class Config:
         "blog-background", "post-card",
     )
 
-    NAV_PAGE_KEYWORDS = (
-        "线路一", "线路二", "线路三", "线路四", "线路五",
-        "线路1", "线路2", "线路3",
-        "推荐访问", "线路正常", "官方导航", "发布页", "备用线路",
-        "地址发布页", "永久地址", "最新地址",
-    )
-
     VALID_TLDS = {
         'com', 'net', 'org', 'cc', 'xyz', 'lol', 'vip', 'app', 'top', 'cn', 'co', 'io', 'me',
         'tv', 'club', 'site', 'online', 'info', 'biz', 'pro', 'link', 'live', 'shop', 'fun',
@@ -118,42 +118,13 @@ class Config:
 
     EXTRA_BLACKLIST = ('beian.miit.gov.cn', 'w3.org', 'example.com')
 
-    SEL_ARTICLE      = (
-        "#index article, #archive article, article, "
-        ".realtime-card, .video-card, .video-item, .post-item, .card-item"
-    )
-    SEL_ARTICLE_HOME = (
-        "#index article, article, "
-        ".realtime-card, .video-card, .video-item, .post-item, .card-item"
-    )
+    SEL_ARTICLE      = "#index article, #archive article, article, .realtime-card, .video-card, .video-item, .post-item, .card-item"
+    SEL_ARTICLE_HOME = "#index article, article, .realtime-card, .video-card, .video-item, .post-item, .card-item"
     SEL_PLAYER       = ".dplayer"
     SEL_CONTENT      = ".post-content, article, .realtime-content"
     SEL_TAGS         = ".post-tags a, .tags a, .keywords a"
     SEL_SUMMARY      = ".post-content"
     SEL_TITLE        = ".post-title, h1"
-
-    SEL_NAV = [
-        "ul.navbar-nav.mr-auto > li.nav-item > a.nav-link",
-        "ul.navbar-nav > li.nav-item > a.nav-link",
-        "ul.navbar-nav li a.nav-link",
-        "#navbarCollapse a.nav-link",
-        ".navbar-nav a.nav-link",
-        ".realtime-tabs a",
-        ".category-tabs a",
-        ".category-list ul li",
-        ".nav-menu li",
-        ".menu li",
-        ".tabs a",
-        "nav ul li",
-        "header nav a",
-        "nav a",
-    ]
-
-    SEL_SUB_NAV = [
-        "ul.navbar-nav.mr-auto li.nav-item.dropdown > ul.dropdown-menu > li.dropdown-item > a",
-        "ul.dropdown-menu > li.dropdown-item > a",
-        ".dropdown-menu a",
-    ]
 
     DEFAULT_CATEGORY = {"type_name": "首页", "type_id": "/"}
 
@@ -208,7 +179,7 @@ class Config:
 
 
 # ==================================================================
-# ② 发布页解析器（标准模板移植）
+# ② 发布页解析器（标准模板，问题一已解决，保持不变）
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -561,6 +532,7 @@ class Spider(BaseSpider):
             pass
         self.proxies = {}
         self.host = ""
+        self.headers = dict(self.CONFIG.HEADERS)
         self._img_cache = {}
         self._page_cache = {}
         self._page_index = {}
@@ -607,14 +579,10 @@ class Spider(BaseSpider):
 
         if self.host:
             self.headers.update({"Origin": self.host, "Referer": self.host + "/"})
-            try:
-                self._detect_cdn_host()
-            except Exception as e:
-                LOG.debug("detect_cdn_host 失败: %s", e)
         print(f"使用站点: {self.host}")
 
     def getName(self):
-        return "🍉%s|修复v2" % self.CONFIG.SITE_NAME
+        return "🍉%s|修复v3" % self.CONFIG.SITE_NAME
 
     def isVideoFormat(self, url):
         return any(ext in (url or "") for ext in (".m3u8", ".mp4", ".ts"))
@@ -739,10 +707,12 @@ class Spider(BaseSpider):
             return {"class": [], "list": []}
         html_text = r.text or ""
         data = self.getpq(html_text)
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
+        lst = self.getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
         if lst:
             self._cache_items(("home",), lst)
-        return {"class": self._parse_classes(data, html_text), "list": lst}
+        cls = self._parse_classes(data, html_text)
+        print(f"[homeContent] 解析到 {len(cls)} 个分类: {[c['type_name'] for c in cls[:20]]}")
+        return {"class": cls, "list": lst}
 
     def homeVideoContent(self):
         if not self.host:
@@ -751,22 +721,23 @@ class Spider(BaseSpider):
         if r is None or r.status_code != 200:
             return {"list": []}
         data = self.getpq(r.text or "")
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
+        lst = self.getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
         if lst:
             self._cache_items(("homev",), lst)
         return {"list": lst}
 
-    # -------------------- 分类解析（问题三修复）--------------------
+    # ==================== 分类解析（问题三修复）====================
     def _parse_classes(self, data, html_text=None):
         classes, seen = [], set()
 
         def _add(href, name):
             href = (href or "").strip()
             name = (name or "").strip()
-            if not href or not name or href == "#":
+            if not href or not name or href in ("#", "/"):
                 return
             if href.startswith(("javascript:", "mailto:", "tel:", "#")):
                 return
+            # 同域校验：外链丢弃
             if href.startswith("http"):
                 try:
                     if self.host and urlparse(href).netloc != urlparse(self.host).netloc:
@@ -775,38 +746,40 @@ class Spider(BaseSpider):
                     return
             if not href.startswith(("/", "http")):
                 href = "/" + href
-            href = re.sub(r'\s+', '', href)
+            href = re.sub(r"\s+", "", href)
             if href in seen:
                 return
             seen.add(href)
-            if len(name) > 30:
-                name = name[:30]
-            classes.append({"type_name": name, "type_id": href})
+            classes.append({"type_name": name[:30], "type_id": href})
 
-        # 1) 遍历 SEL_NAV + SEL_SUB_NAV（关键：提取内部所有 a）
-        for sel in list(self.CONFIG.SEL_NAV) + list(self.CONFIG.SEL_SUB_NAV):
-            try:
-                for k in data(sel).items():
-                    if k.is_("a"):
-                        _add(k.attr("href"), k.attr("title") or k.text())
-                    else:
-                        for a in k("a").items():
-                            _add(a.attr("href"), a.attr("title") or a.text())
-            except Exception:
-                continue
-
-        # 2) 直接选所有导航区 a（覆盖 dropdown 子项）
-        for sel in ("nav a", ".navbar a", ".nav a", ".navbar-nav a",
-                    ".nav-link", ".dropdown-item", ".dropdown-menu a",
-                    ".menu a", ".nav-menu a", ".tabs a",
-                    ".realtime-tabs a", ".category-tabs a"):
+        # ★ 1) 遍历所有导航选择器，每个元素内**所有 a**（不 break、不取 eq(0)）
+        nav_selectors = [
+            "ul.navbar-nav.mr-auto > li.nav-item > a.nav-link",
+            "ul.navbar-nav > li.nav-item > a.nav-link",
+            "ul.navbar-nav li a.nav-link",
+            "#navbarCollapse a.nav-link",
+            ".navbar-nav a.nav-link",
+            ".nav-link",
+            ".dropdown-item",
+            ".dropdown-menu a",
+            ".realtime-tabs a",
+            ".category-tabs a",
+            ".category-list ul li a", ".category-list li a", ".category-list a",
+            ".nav-menu li a", ".nav-menu a",
+            ".menu li a", ".menu a",
+            ".tabs a",
+            "nav ul li a", "nav li a", "nav a",
+            "header nav a",
+            ".sidebar-nav a", ".main-nav a", ".header-nav a",
+        ]
+        for sel in nav_selectors:
             try:
                 for a in data(sel).items():
                     _add(a.attr("href"), a.attr("title") or a.text())
             except Exception:
                 continue
 
-        # 3) 正则全量兜底（从完整 HTML）
+        # ★ 2) 正则全量兜底（从完整 HTML 提取分类/tag 链接）
         if html_text:
             for m in re.finditer(
                 r'<a\b[^>]*href="([^"]*(?:/category/|/tag/|/vodtype/|/type/|/lists?/|/cate/)[^"]*)"[^>]*>(.*?)</a>',
@@ -814,7 +787,7 @@ class Spider(BaseSpider):
             ):
                 href = m.group(1)
                 name = re.sub(r'<[^>]+>', '', m.group(2)).strip()
-                if name and len(name) < 30:
+                if name and len(name) <= 30:
                     _add(href, name)
 
         if not classes:
@@ -857,13 +830,13 @@ class Spider(BaseSpider):
         if data is None:
             print(f"[categoryContent] 抓取失败: {url}")
             return {"list": [], "page": pg, "pagecount": 9999, "limit": 90, "total": 0}
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE), tid)
+        lst = self.getlist(data(self.CONFIG.SEL_ARTICLE), tid)
         if lst:
             self._cache_items(("cate", tid, str(pg)), lst)
         return {"list": lst, "page": pg, "pagecount": 9999, "limit": 90, "total": 999999}
 
     # -------------------- 列表 --------------------
-    def _getlist(self, data, tid=""):
+    def getlist(self, data, tid=""):
         videos, seen = [], set()
         is_folder = "/mrdg" in (tid or "")
 
@@ -895,7 +868,6 @@ class Spider(BaseSpider):
                 title = (k.text() or "").strip()
             if not title and a and a.is_("a"):
                 title = (a.text() or "").strip()
-
             if not title:
                 continue
 
@@ -944,6 +916,208 @@ class Spider(BaseSpider):
             LOG.debug("目录解析异常: %s", e)
         return out
 
+    # ==================== 图片提取（问题二修复 · 根因）====================
+    def _extract_img(self, elem):
+        """
+        参考同源代码：从卡片 outer_html 直接提取（不依赖选择器）
+        优先级：loadBannerDirect → data:image → http图片 → url(...)
+        """
+        if elem is None:
+            return ""
+        try:
+            script_text = elem("script").text() or ""
+        except Exception:
+            script_text = ""
+        try:
+            html_content = elem.outer_html() if hasattr(elem, "outer_html") else str(elem or "")
+        except Exception:
+            html_content = ""
+        return self._parse_img_from_html(script_text, html_content)
+
+    def _parse_img_from_html(self, script_text, html_content):
+        # 1) loadBannerDirect 脚本
+        if script_text:
+            m = re.search(r"loadBannerDirect\('([^']+)'", script_text)
+            if m:
+                return self._proc_url(m.group(1))
+
+        if not html_content:
+            return ""
+
+        # 2) HTML 实体还原
+        html_content = (html_content.replace('&quot;', '"')
+                                    .replace('&apos;', "'")
+                                    .replace('&amp;', '&'))
+
+        # 3) data:image（★ 关键：从整个卡片 html 里找，不依赖 background-image 选择器）
+        if 'data:image' in html_content:
+            m = re.search(r'(data:image/[a-zA-Z0-9+/=;,%\-_]+)', html_content)
+            if m:
+                return self._proc_url(m.group(1))
+
+        # 4) http(s) 图片
+        m = re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp|gif))', html_content, re.I)
+        if m:
+            return self._proc_url(m.group(1))
+
+        # 5) CSS url(...)
+        if 'url(' in html_content:
+            m = re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)', html_content, re.I)
+            if m:
+                return self._proc_url(m.group(1))
+
+        return ""
+
+    # -------------------- 图片 URL 归一化（问题二核心）--------------------
+    def _get_proxy_base(self):
+        """返回不带末尾 ?/& 的代理前缀"""
+        try:
+            base = self.getProxyUrl() if hasattr(self, "getProxyUrl") else ""
+            return (base or "").strip().rstrip("?&")
+        except Exception:
+            return ""
+
+    def _build_proxy_url(self, proxy_base, params):
+        if not proxy_base:
+            return ""
+        sep = "&" if "?" in proxy_base else "?"
+        return proxy_base + sep + params
+
+    def _proc_url(self, url):
+        """
+        图片 URL 归一化：
+        - data URI：解码 + AES 尝试 + 缓存 + 返回 &type=cache&key=xxx（★ 关键：不直接返回 data URI）
+        - 普通 URL：返回 &url=<b64>&type=img
+        """
+        if not url:
+            return ""
+        url = str(url).strip("'\" ")
+
+        # ★ data URI：解码 → 缓存 → 代理 URL
+        if url.startswith("data:"):
+            try:
+                if "," not in url:
+                    return ""
+                _head, b64_str = url.split(",", 1)
+                b64_str = re.sub(r"\s+", "", b64_str)
+                pad = "=" * (-len(b64_str) % 4)
+                raw = base64.b64decode(b64_str + pad)
+                if not raw:
+                    return ""
+                if not self._is_image(raw):
+                    raw = self.aesimg(raw)
+                key = hashlib.md5(raw).hexdigest()
+                self._img_cache[key] = raw
+                proxy_base = self._get_proxy_base()
+                if not proxy_base:
+                    # 无代理环境：返回 data URI 兜底
+                    return url
+                return self._build_proxy_url(proxy_base, "type=cache&key=" + key)
+            except Exception as e:
+                LOG.debug("data URI 处理失败: %s", e)
+                return url
+
+        # 普通 URL
+        if not url.startswith("http"):
+            url = self._abs(url)
+        proxy_base = self._get_proxy_base()
+        if not proxy_base:
+            return url
+        return self._build_proxy_url(proxy_base, "url=%s&type=img" % self.e64(url))
+
+    # -------------------- 图片工具 --------------------
+    @staticmethod
+    def _is_image(b):
+        if not b:
+            return False
+        return (b.startswith(b"\xff\xd8")
+                or b.startswith(b"\x89PNG")
+                or b.startswith(b"GIF8")
+                or (b[:4] == b"RIFF" and b[8:12] == b"WEBP"))
+
+    def aesimg(self, data):
+        if not data or len(data) < 16:
+            return data
+        for key, iv in self.CONFIG.IMG_AES_KEYS:
+            if iv:
+                try:
+                    dec = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(data), 16)
+                    if self._is_image(dec):
+                        return dec
+                except Exception:
+                    pass
+            try:
+                dec = unpad(AES.new(key, AES.MODE_ECB).decrypt(data), 16)
+                if self._is_image(dec):
+                    return dec
+            except Exception:
+                pass
+        return data
+
+    def _image_magic_ok(self, data):
+        return self._is_image(data)
+
+    def _detect_image_type(self, data):
+        if not data:
+            return "image/jpeg"
+        if data[:8] == b"\x89PNG\r\n\x1a\n":
+            return "image/png"
+        if data[:6] in (b"GIF89a", b"GIF87a"):
+            return "image/gif"
+        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
+            return "image/webp"
+        return "image/jpeg"
+
+    def _cdn_image_url(self, pic_url):
+        if not pic_url:
+            return pic_url
+        if re.search(r"/(?:new|xiao|upload|uploads|images?|thumb)", pic_url):
+            return self.CONFIG.CDN_XHOST + re.sub(r"^https?://[^/]+", "", pic_url)
+        return pic_url
+
+    def _proxy_image(self, url):
+        """参考同源代码 + 增强：原 URL 优先 + CDN 兜底 + magic 检查 + AES 兜底"""
+        if not url:
+            return [404, "text/plain", b"no url"]
+        if not url.startswith("http"):
+            try:
+                url = self.d64(url)
+            except Exception:
+                return [404, "text/plain", b"invalid url"]
+        if not url.startswith("http"):
+            return [404, "text/plain", b"invalid url"]
+
+        try_urls = [("raw", url)]
+        cdn = self._cdn_image_url(url)
+        if cdn and cdn != url:
+            try_urls.append(("cdn", cdn))
+
+        img_headers = {
+            "Referer":    (self.host or "") + "/",
+            "Origin":     self.host or "",
+            "User-Agent": self.CONFIG.HEADERS["User-Agent"],
+            "Accept":     "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
+        }
+
+        for tag, try_url in try_urls:
+            try:
+                r = requests.get(try_url, headers=img_headers, proxies=self.proxies,
+                                 timeout=15, verify=False, allow_redirects=True)
+                if r.status_code != 200:
+                    continue
+                raw = r.content or b""
+                if not raw:
+                    continue
+                if self._image_magic_ok(raw):
+                    return [200, self._detect_image_type(raw), raw]
+                decrypted = self.aesimg(raw)
+                if decrypted is not raw and self._is_image(decrypted):
+                    return [200, self._detect_image_type(decrypted), decrypted]
+                return [200, self._detect_image_type(raw), raw]
+            except Exception:
+                continue
+        return [500, "text/plain", b"image failed"]
+
     # -------------------- 详情 --------------------
     def _raw_detail(self, vid):
         vid = str(vid or "")
@@ -974,22 +1148,18 @@ class Spider(BaseSpider):
         if not self.host:
             return {"list": [{"vod_play_from": self.CONFIG.PLAY_FROM,
                               "vod_play_url": "获取失败"}]}
-
         vid = orig_vid
         if vid.startswith("nid:"):
             decoded = self._decode_nid(vid)
             if decoded:
                 vid = decoded
                 orig_vid = decoded
-
         playlist, content, url = self._raw_detail_cached(vid)
-
         related = self._items_of(orig_vid)
         if related:
             play_url = self._build_playlist_with_related(orig_vid, playlist, related)
         else:
             play_url = "#".join(playlist) or ("未找到视频源，请访问网页$" + url)
-
         return {"list": [{
             "vod_play_from": self.CONFIG.PLAY_FROM,
             "vod_play_url":  play_url,
@@ -1127,7 +1297,6 @@ class Spider(BaseSpider):
         except Exception:
             return ""
 
-    # -------------------- 日期 --------------------
     def _parse_date(self, k):
         try:
             t = k("time").text()
@@ -1144,232 +1313,6 @@ class Spider(BaseSpider):
             m = re.search(r"(\d{4}-\d{1,2}-\d{1,2})", full)
         return m.group(1) if m else ""
 
-    # ==================== 图片提取（问题二修复）====================
-    def _extract_img(self, elem):
-        if elem is None:
-            return ""
-
-        # 1) 优先：background-image（91cg 主图在 style 里，data URI）
-        bg = self._extract_bg_image(elem)
-        if bg:
-            return bg
-
-        # 2) loadBannerDirect 脚本
-        try:
-            text = elem("script").text() or ""
-            if m := re.search(r"loadBannerDirect\('([^']+)'", text):
-                return self._proc_url(m.group(1))
-        except Exception:
-            pass
-
-        # 3) <img> 标签
-        img = elem if elem.is_("img") else elem("img").eq(0)
-        if img:
-            for attr in ("data-xkrkllgl", "data-src", "data-original",
-                         "data-lazy-src", "data-echo", "data-url"):
-                v = img.attr(attr)
-                if v and not str(v).startswith("data:"):
-                    return self._proc_url(v)
-            v = img.attr("src")
-            if v:
-                return self._proc_url(v)
-
-        # 4) 正则兜底
-        try:
-            html = elem.outer_html() if hasattr(elem, "outer_html") else str(elem)
-        except Exception:
-            html = str(elem or "")
-        html = (html.replace("&quot;", '"')
-                    .replace("&apos;", "'")
-                    .replace("&amp;", "&"))
-        m = re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp|gif))', html, re.I)
-        if m:
-            return self._proc_url(m.group(1))
-        m = re.search(r"(data:image/[a-zA-Z0-9+/=;,]+)", html)
-        if m:
-            return self._proc_url(m.group(1))
-        m = re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)', html, re.I)
-        if m:
-            return self._proc_url(m.group(1))
-        return ""
-
-    def _extract_bg_image(self, elem):
-        """从 background-image: url(...) 提取图片（支持 data URI 和普通 URL）"""
-        if elem is None:
-            return ""
-        url_re = r'url\(\s*["\']?(data:image/[^"\')]+|https?://[^"\')]+)["\']?\s*\)'
-        # 直接选带 background-image 的元素
-        try:
-            for bg_elem in elem(
-                "div.blog-background, div.post-card, [style*='background-image'], [style*='background:']"
-            ).items():
-                style = bg_elem.attr("style") or ""
-                if not style or "url(" not in style:
-                    continue
-                m = re.search(url_re, style, re.I)
-                if m:
-                    return self._proc_url(m.group(1))
-        except Exception:
-            pass
-        # outer_html 兜底
-        try:
-            html = elem.outer_html() if hasattr(elem, "outer_html") else str(elem or "")
-        except Exception:
-            html = ""
-        if not html:
-            return ""
-        html = html.replace("&quot;", '"').replace("&apos;", "'").replace("&amp;", "&")
-        m = re.search(r'background(?:-image)?\s*:\s*' + url_re, html, re.I)
-        if m:
-            return self._proc_url(m.group(1))
-        return ""
-
-    # -------------------- URL / 代理 --------------------
-    def _get_proxy_base(self):
-        try:
-            base = self.getProxyUrl() if hasattr(self, "getProxyUrl") else ""
-            return (base or "").rstrip("?&")
-        except Exception:
-            return ""
-
-    def _proc_url(self, url):
-        """图片 URL 归一化：data URI 直通；普通 URL 走代理或原 URL"""
-        if not url:
-            return ""
-        url = str(url).strip("'\" ")
-        # ★ 修复：data URI 直接返回（大多数 UI 支持）
-        if url.startswith("data:"):
-            url = re.sub(r'\s+', '', url)
-            return url
-        fixed = self._abs(url)
-        proxy_base = self._get_proxy_base()
-        if not proxy_base:
-            return fixed
-        try:
-            b64 = base64.urlsafe_b64encode(fixed.encode("utf-8")).decode("utf-8").rstrip("=")
-        except Exception:
-            b64 = self.e64(fixed)
-        return "%s&url=%s&type=img" % (proxy_base, b64)
-
-    @staticmethod
-    def _is_image(b):
-        return (b.startswith(b"\xff\xd8")
-                or b.startswith(b"\x89PNG")
-                or b.startswith(b"GIF8"))
-
-    def aesimg(self, data):
-        if len(data) < 16:
-            return data
-        for key, iv in self.CONFIG.IMG_AES_KEYS:
-            if iv:
-                try:
-                    dec = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(data), 16)
-                    if self._is_image(dec):
-                        return dec
-                except Exception:
-                    pass
-            try:
-                dec = unpad(AES.new(key, AES.MODE_ECB).decrypt(data), 16)
-                if self._is_image(dec):
-                    return dec
-            except Exception:
-                pass
-        return data
-
-    def _image_magic_ok(self, data):
-        if not data:
-            return False
-        return (
-            data[:2] == b"\xff\xd8"
-            or data[:8] == b"\x89PNG\r\n\x1a\n"
-            or data[:6] in (b"GIF89a", b"GIF87a")
-            or (data[:4] == b"RIFF" and data[8:12] == b"WEBP")
-        )
-
-    def _detect_image_type(self, data):
-        if not data:
-            return "image/jpeg"
-        if data[:8] == b"\x89PNG\r\n\x1a\n":
-            return "image/png"
-        if data[:6] in (b"GIF89a", b"GIF87a"):
-            return "image/gif"
-        if data[:4] == b"RIFF" and data[8:12] == b"WEBP":
-            return "image/webp"
-        return "image/jpeg"
-
-    def _cdn_image_url(self, pic_url):
-        if not pic_url:
-            return pic_url
-        if re.search(r"/(?:new|xiao|upload|uploads|images?|thumb)", pic_url):
-            return self.CONFIG.CDN_XHOST + re.sub(r"^https?://[^/]+", "", pic_url)
-        return pic_url
-
-    def _detect_cdn_host(self):
-        try:
-            if not self.host:
-                return
-            r = self._request(self.host + "/")
-            if r is None or r.status_code != 200:
-                return
-            text = r.text or ""
-            candidates = []
-            for m in re.finditer(r'data-xkrkllgl="(https?://([^/"]+)/[^"]+)"', text):
-                candidates.append(m.group(2))
-            for m in re.finditer(r'data-src="(https?://([^/"]+)/[^"]+)"', text):
-                candidates.append(m.group(2))
-            for m in re.finditer(r'<img[^>]+src="(https?://([^/"]+)/[^"]+)"', text):
-                candidates.append(m.group(2))
-            if not candidates:
-                return
-            from collections import Counter
-            host = Counter(candidates).most_common(1)[0][0]
-            site_host = urlparse(self.host).netloc if self.host else ""
-            if host and host != site_host:
-                self.CONFIG.CDN_XHOST = "https://" + host
-                print(f"动态 CDN 域名: {self.CONFIG.CDN_XHOST}")
-        except Exception as e:
-            print(f"提取 CDN 失败: {e}")
-
-    # -------------------- 图片代理（参考 91ds）--------------------
-    def _proxy_image(self, url):
-        if not url:
-            return [404, "text/plain", b"no url"]
-        if not url.startswith("http"):
-            url = self.d64(url) if not url.startswith("data:") else url
-        if not url.startswith("http"):
-            return [404, "text/plain", b"invalid url"]
-
-        try_urls = [("raw", url)]
-        cdn = self._cdn_image_url(url)
-        if cdn and cdn != url:
-            try_urls.append(("cdn", cdn))
-
-        img_headers = {
-            "Referer":    (self.host or "") + "/",
-            "Origin":     self.host or "",
-            "User-Agent": self.CONFIG.HEADERS["User-Agent"],
-            "Accept":     "image/avif,image/webp,image/apng,image/*,*/*;q=0.8",
-        }
-
-        for tag, try_url in try_urls:
-            try:
-                r = requests.get(try_url, headers=img_headers, proxies=self.proxies,
-                                 timeout=15, verify=False, allow_redirects=True)
-                if r.status_code != 200:
-                    continue
-                raw = r.content or b""
-                if not raw:
-                    continue
-                if self._image_magic_ok(raw):
-                    return [200, self._detect_image_type(raw), raw]
-                decrypted = self.aesimg(raw)
-                if decrypted is not raw and self._image_magic_ok(decrypted):
-                    return [200, self._detect_image_type(decrypted), decrypted]
-                return [200, self._detect_image_type(raw), raw]
-            except Exception:
-                continue
-        return [500, "text/plain", b"image failed"]
-
     # -------------------- 搜索 --------------------
     def searchContent(self, key, quick=False, pg=1):
         try:
@@ -1383,7 +1326,7 @@ class Spider(BaseSpider):
         data = self._soup(url)
         if data is None:
             return {"list": [], "page": pg, "pagecount": 9999}
-        lst = self._getlist(data("article, .realtime-card, .video-card, .video-item"))
+        lst = self.getlist(data("article, .realtime-card, .video-card, .video-item"))
         if lst:
             self._cache_items(("search", str(key), str(pg)), lst)
         return {"list": lst, "page": pg, "pagecount": 9999}
@@ -1417,16 +1360,17 @@ class Spider(BaseSpider):
             param = param or {}
             t = param.get("type")
 
+            # ★ 内存缓存图（data URI 解码后）
             if t == "cache":
                 d = self._img_cache.get(param.get("key"))
                 if d:
                     return [200, self._detect_image_type(d), d]
                 return [404, "text/plain", b"Expired"]
 
-            if t == "img":
+            # ★ 远程图片代理
+            if t in ("img", "image"):
                 raw = param.get("url") or ""
-                real = raw if raw.startswith("http") else self.d64(raw)
-                return self._proxy_image(real)
+                return self._proxy_image(raw)
 
             if t == "m3u8":
                 return self.m3Proxy(param.get("url"))
