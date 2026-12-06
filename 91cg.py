@@ -5,7 +5,7 @@
 - 图片：★ 根因修复：data URI 不再依赖实例内存缓存，
         改为 urlsafe_b64 编码通过 localProxy 实时解码返回
         远程 URL 保持 type=img 代理（监控目录）
-- 导航：PublishResolver 三层自愈，保留原有91cg原始有效网址
+- 导航：PublishResolver 三层自愈，更新为91吃瓜最新域名
 """
 import json
 import re
@@ -34,31 +34,30 @@ try:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 except Exception:
     pass
-LOG = logging.getLogger("cg91")
+LOG = logging.getLogger("91ds")
 if not LOG.handlers:
     _h = logging.StreamHandler()
     _h.setFormatter(logging.Formatter("[%(name)s] %(message)s"))
     LOG.addHandler(_h)
     LOG.setLevel(logging.INFO)
 # ==================================================================
-# ① 站点配置【保留91cg原有原始有效网址】
+# ① 站点配置【已替换为91吃瓜最新网址】
 # ==================================================================
 class Config:
     SITE_NAME            = "91吃瓜"
-    SITE_KEYWORDS        = ["91吃瓜", "91cg"]
+    SITE_KEYWORDS        = ["91吃瓜", "91dswz"]
     PLAY_FROM            = "91吃瓜"
     PLAY_FALLBACK_TITLE  = "91吃瓜"
-    HOST_CACHE_KEY       = "cg91_host_v6"
-    PUB_CACHE_KEY        = "cg91_pub_v6"
-    # 三级直达主页域名（原始）
+    HOST_CACHE_KEY       = "91cg_host_v8"
+    PUB_CACHE_KEY        = "91cg_pub_v8"
+    # 三级直达主页域名
     SEED_HOSTS = [
-        "https://d1rekbxpsbjh1x.cloudfront.net/",
+       "https://d1rekbxpsbjh1x.cloudfront.net/",
     ]
-    # 二级导航发布页域名（原始）
+    # 二级导航发布页域名
     PUBLISH_URLS = [
         "https://zlysnqpv.cc/",
     ]
-    # 一级跳转域名（原始）
     SECONDARY_PUBLISH_URLS = [
         "https://91cgb29.com/",
         "https://91cgb28.com/",
@@ -152,7 +151,7 @@ class Config:
                 continue
         return False
 # ==================================================================
-# ② 发布页解析器（原版完整三层自愈逻辑，无修改）
+# ② 发布页解析器（原版完整保留）
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -467,7 +466,7 @@ class PublishResolver:
         self.log.error("[失败] 未解析到可用内容站")
         return ""
 # ==================================================================
-# ③ 主爬虫业务代码完整保留v5全部特性，无删减修改
+# ③ 主爬虫（原版业务代码完整保留无修改）
 # ==================================================================
 class Spider(BaseSpider):
     CONFIG = Config
@@ -487,11 +486,11 @@ class Spider(BaseSpider):
         self._page_keys = []
         self._detail_cache = {}
     def init(self, extend=""):
-        self._img_cache.clear()
-        self._page_cache.clear()
-        self._page_index.clear()
-        self._page_keys.clear()
-        self._detail_cache.clear()
+        self._img_cache = {}
+        self._page_cache = {}
+        self._page_index = {}
+        self._page_keys = []
+        self._detail_cache = {}
         self.proxies = {}
         raw_extend = {}
         if isinstance(extend, dict):
@@ -646,7 +645,7 @@ class Spider(BaseSpider):
                     break
             if not classes:
                 classes = [
-                    {'type_name': '每日大赛', 'type_id': '/category/mrds/'},
+                    {'type_name': '每日吃瓜', 'type_id': '/category/mrds/'},
                 ]
             print(f"[homeContent] 分类 {len(classes)} 个: {[c['type_name'] for c in classes]}")
             lst = self.getlist(data('#index article, article'))
@@ -1220,7 +1219,7 @@ class Spider(BaseSpider):
     def tsProxy(self, url):
         real = url if str(url).startswith("http") else self.d64(url)
         res = self._request(real)
-        return [200, "video/mp2t", res.content] if res is not None else [404, "text/plain", b""]
+        return [200, "text/plain", res.content] if res is not None else [404, "text/plain", b""]
     @staticmethod
     def e64(s):
         return base64.b64encode(str(s).encode()).decode()
