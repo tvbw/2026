@@ -4,6 +4,7 @@
 探测顺序：缓存 → SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳板)
 新增：下拉导航子栏目全部平铺输出，命名格式：父菜单·子菜单
 修复：列表解析改为正则（与 91ds1 一致），修复 vod_id / vod_pic / 详情海报
+修复：播放链路对齐 91ds1，parse=0 直链 + Referer/Origin + urlsafe b64
 """
 import json
 import re
@@ -649,10 +650,14 @@ class Spider(BaseSpider):
 
     def getName(self):
         return "🍉%s|发布页秒跳自愈版" % self.CONFIG.SITE_NAME
+
+    # ★ 修复播放：不做扩展名嗅探，直接交给 playerContent 决定
     def isVideoFormat(self, url):
-        return any(e in (url or "") for e in (".m3u8", ".mp4", ".ts"))
+        return True
+
     def manualVideoCheck(self):
         return False
+
     def destroy(self):
         global img_cache
         img_cache.clear()
@@ -936,8 +941,11 @@ class Spider(BaseSpider):
             return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
                               'vod_play_url': '获取失败'}]}
 
-    # ---------- 搜索 ----------
-    def searchContent(self, key, quick=False, pg=1):
+    # ---------- 搜索（★ 修复播放：兼容 91ds1 的 searchContentPage 签名） ----------
+    def searchContent(self, key, quick=False, pg=1, *a, **kw):
+        return self.searchContentPage(key, quick, pg)
+
+    def searchContentPage(self, key, quick=False, pg=1, *a, **kw):
         if not self.host:
             return {'list': [], 'page': 1, 'pagecount': 9999}
         try:
@@ -953,15 +961,51 @@ class Spider(BaseSpider):
         except Exception:
             return {'list': [], 'page': 1, 'pagecount': 9999}
 
-    # ---------- 播放 ----------
-    def playerContent(self, flag, id, vipFlags=None):
-        parse = 0 if self.isVideoFormat(id) else 1
-        url = self.proxy(id) if '.m3u8' in id else id
-        return {'parse': parse, 'url': url, 'header': self.headers}
+    # ============ ★ 修复播放：核心 playerContent（对齐 91ds1） ============
+    def playerContent(self, flag, id, vipFlags=None, *a, **kw):
+        """
+        参考 91ds1：直接返回原始直链 + Referer/Origin，parse=0，
+        header 以 JSON 字符串返回，避免本地代理链路断链导致的"无法播放"。
+        """
+        play_url = str(id or '').strip()
+        if not play_url:
+            return {'parse': 0, 'playUrl': '', 'url': '', 'header': {}}
+        # 相对路径补全
+        if not play_url.startswith('http'):
+            try:
+                play_url = self._abs(play_url)
+            except Exception:
+                pass
+        try:
+            ua = (self.headers or {}).get('User-Agent') \
+                 or self.CONFIG.HEADERS.get('User-Agent', '')
+        except Exception:
+            ua = self.CONFIG.HEADERS.get('User-Agent', '')
+        host = self.host or ''
+        return {
+            'parse': 0,
+            'playUrl': '',
+            'url': play_url,
+            'header': json.dumps({
+                'User-Agent': ua,
+                'Referer':    host + '/',
+                'Origin':     host,
+            }, ensure_ascii=False),
+        }
+
+    # ============ ★ 修复播放：proxy 拼接 + b64 改 urlsafe ============
     def proxy(self, data, kind='m3u8'):
-        if data and self.proxies:
-            return f"{self.getProxyUrl()}&url={self.e64(data)}&type={kind}"
-        return data
+        if not data:
+            return data
+        try:
+            base = self.getProxyUrl() or ''
+        except Exception:
+            base = ''
+        if not base:
+            return data
+        sep = '&' if '?' in base else '?'
+        return f"{base}{sep}url={self.e64(data)}&type={kind}"
+
     def localProxy(self, param):
         try:
             t = param.get('type')
@@ -1004,19 +1048,21 @@ class Spider(BaseSpider):
                 if res is not None else [404, 'text/plain', b''])
 
     # ---------- 编解码 / 图片 ----------
+    # ★ 修复播放：urlsafe base64 + 去 padding（与 91ds1 一致）
     def e64(self, text):
-        return base64.b64encode(str(text).encode()).decode()
+        return base64.urlsafe_b64encode(str(text).encode('utf-8')).decode('utf-8').rstrip('=')
 
     def d64(self, text):
-        """★ 修复：兼容标准 / urlsafe base64，自动补 padding"""
-        s = str(text)
+        """兼容 urlsafe / 标准 base64，自动补 padding"""
+        s = str(text or '')
         pad = '=' * ((4 - len(s) % 4) % 4)
+        b = (s + pad).encode('utf-8')
         try:
-            return base64.b64decode((s + pad).encode()).decode()
+            return base64.urlsafe_b64decode(b).decode('utf-8')
         except Exception:
             pass
         try:
-            return base64.urlsafe_b64decode((s + pad).encode()).decode()
+            return base64.b64decode(b).decode('utf-8')
         except Exception:
             return ''
 
