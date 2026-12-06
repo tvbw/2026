@@ -61,12 +61,11 @@ class Config:
         "https://d1rekbxpsbjh1x.cloudfront.net/",
     ]
     PUBLISH_URLS = [
-        "https://www.wqxkpgsk.cc/",
+        "https://zlysnqpv.cc/",
     ]
     SECONDARY_PUBLISH_URLS = [
-        "https://91cgb27.com/",
-        "https://91cgb28.com/",
         "https://91cgb29.com/",
+        "https://91cgb28.com/",
     ]
     FALLBACK_HOST = None
 
