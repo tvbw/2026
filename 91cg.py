@@ -1,9 +1,9 @@
 # -*- coding: utf-8 -*-
 """
-- 图片：★ 根因修复：data URI 不再依赖实例内存缓存，
-        改为 urlsafe_b64 编码通过 localProxy 实时解码返回
-        远程 URL 保持 type=img 代理（监控目录）
-- 导航：PublishResolver 三层自愈（保持）
+91吃瓜 · 修复版 v4
+- 目录：完全回归第一版（无同域校验，简单 category_selectors）
+- 图片：v3 修复（data URI 清理空白 + 补 padding + AES 兜底 + 缓存代理）
+- 导航：v3 修复（PublishResolver 三层自愈，最新 91cg 网址）
 """
 import json
 import re
@@ -45,15 +45,15 @@ if not LOG.handlers:
 
 
 # ==================================================================
-# ① 站点配置
+# ① 站点配置（问题一已解决，保持不变）
 # ==================================================================
 class Config:
     SITE_NAME            = "91吃瓜"
     SITE_KEYWORDS        = ["91吃瓜", "91cg"]
     PLAY_FROM            = "91吃瓜"
     PLAY_FALLBACK_TITLE  = "91吃瓜"
-    HOST_CACHE_KEY       = "cg91_host_v6"
-    PUB_CACHE_KEY        = "cg91_pub_v6"
+    HOST_CACHE_KEY       = "cg91_host_v5"
+    PUB_CACHE_KEY        = "cg91_pub_v5"
 
     SEED_HOSTS = [
         "https://d1rekbxpsbjh1x.cloudfront.net/",
@@ -514,9 +514,6 @@ class PublishResolver:
 class Spider(BaseSpider):
     CONFIG = Config
 
-    # ★ 超过此长度的 data URI token 直通（避免 localProxy URL 超长被网关拒绝）
-    DATAURI_TOKEN_MAX = 40000
-
     def __init__(self, *a, **kw):
         try:
             super().__init__(*a, **kw)
@@ -574,7 +571,7 @@ class Spider(BaseSpider):
         print(f"使用站点: {self.host}")
 
     def getName(self):
-        return "🍉%s|修复v5" % self.CONFIG.SITE_NAME
+        return "🍉%s|修复v4" % self.CONFIG.SITE_NAME
 
     def isVideoFormat(self, url):
         return any(ext in (url or "") for ext in (".m3u8", ".mp4", ".ts"))
@@ -689,7 +686,7 @@ class Spider(BaseSpider):
         except Exception:
             return ""
 
-    # ==================== 首页（回归第一版）====================
+    # ==================== 首页（★ 完全回归第一版）====================
     def homeContent(self, filter=False):
         try:
             r = self._request(self.host, timeout=15)
@@ -722,7 +719,10 @@ class Spider(BaseSpider):
             lst = self.getlist(data('#index article, article'))
             if lst:
                 self._cache_items(("home",), lst)
-            return {'class': classes, 'list': lst}
+            return {
+                'class': classes,
+                'list': lst
+            }
         except Exception as e:
             print(f"[homeContent] 异常: {e}")
             return {'class': [], 'list': []}
@@ -778,7 +778,7 @@ class Spider(BaseSpider):
             return "%s/page/%d/" % (base, pg)
         return "%s/page/%d/" % (base, pg)
 
-    # ==================== 列表（回归第一版）====================
+    # ==================== 列表（★ 回归第一版）====================
     def getlist(self, data, tid=''):
         videos = []
         is_folder = '/mrdg' in (tid or '')
@@ -794,6 +794,7 @@ class Spider(BaseSpider):
                 title = k.text()
 
             if href and title:
+                # ★ 图片：走 getimg（第一版接口名，内部走 v4 修复）
                 try:
                     script_text = k('script').text() or ""
                 except Exception:
@@ -844,8 +845,9 @@ class Spider(BaseSpider):
             LOG.debug("目录解析异常: %s", e)
         return videos
 
-    # ==================== 图片提取（第一版接口名）====================
+    # ==================== 图片提取（★ 第一版接口名 getimg，内部 v4 修复）====================
     def getimg(self, text, elem=None, html_content=None):
+        """第一版接口名，兼容原有调用。内部走 _parse_img_from_html 的 v4 修复。"""
         if html_content is None and elem is not None:
             try:
                 html_content = elem.outer_html() if hasattr(elem, 'outer_html') else str(elem)
@@ -854,7 +856,7 @@ class Spider(BaseSpider):
         return self._parse_img_from_html(text or "", html_content or "")
 
     def _parse_img_from_html(self, script_text, html_content):
-        # 1) loadBannerDirect 脚本（"实时监控"目录）
+        # 1) loadBannerDirect 脚本（"实时监控"目录走这条）
         if script_text:
             m = re.search(r"loadBannerDirect\('([^']+)'", script_text)
             if m:
@@ -868,9 +870,9 @@ class Spider(BaseSpider):
                                     .replace('&apos;', "'")
                                     .replace('&amp;', '&'))
 
-        # 3) data:image（★ 其它目录）
+        # 3) data:image（★ 其它目录走这条——从整个卡片 HTML 正则找）
         if 'data:image' in html_content:
-            m = re.search(r'(data:image/[A-Za-z0-9+/=;,%\-_]+)', html_content)
+            m = re.search(r'(data:image/[a-zA-Z0-9+/=;,%\-_]+)', html_content)
             if m:
                 return self._proc_url(m.group(1))
 
@@ -887,7 +889,7 @@ class Spider(BaseSpider):
 
         return ""
 
-    # ==================== 图片 URL 归一化（v5 根因修复）====================
+    # ==================== 图片 URL 归一化（★ v4 核心修复）====================
     def _get_proxy_base(self):
         try:
             base = self.getProxyUrl() if hasattr(self, "getProxyUrl") else ""
@@ -903,37 +905,42 @@ class Spider(BaseSpider):
 
     def _proc_url(self, url):
         """
-        ★ v5 根因修复：
-        - data URI：清理空白 → urlsafe_b64 整体编码 → type=datauri 参数传给 localProxy
-                    localProxy 实时解码（不依赖实例内存缓存，跨实例可靠）
-                    超长（>DATAURI_TOKEN_MAX）直通 data URI，让 UI 原生渲染兜底
-        - 普通 URL：type=img 代理（带 Referer）
+        data URI：★ 清理空白 + 补 padding → b64decode → AES 兜底 → 缓存 → 代理 URL
+        （相比第一版，增加了 whitespace 清理、padding 修正、非图片兜底返回空，避免出现空白图）
         """
         if not url:
             return ""
         url = str(url).strip("'\" ")
+        proxy_base = self._get_proxy_base()
 
-        # ★ data URI 通道
+        # data URI
         if url.startswith("data:"):
-            url = re.sub(r"\s+", "", url)  # 清理空白/换行
-            proxy_base = self._get_proxy_base()
-            if not proxy_base:
-                return url  # 无代理环境直通
             try:
-                token = base64.urlsafe_b64encode(url.encode("utf-8")).decode("ascii").rstrip("=")
-                if len(token) > self.DATAURI_TOKEN_MAX:
-                    # 太长，走直通兜底（UI 原生渲染）
-                    LOG.debug("data URI 超长(%d)，直通给 UI", len(token))
-                    return url
-                return self._build_proxy_url(proxy_base, "type=datauri&url=" + token)
+                if "," not in url:
+                    return ""
+                _head, b64_str = url.split(",", 1)
+                b64_str = re.sub(r"\s+", "", b64_str)          # ★ 清理空白/换行
+                pad = "=" * (-len(b64_str) % 4)                # ★ 补 padding
+                raw = base64.b64decode(b64_str + pad)
+                if not raw:
+                    return ""
+                if not self._is_image(raw):
+                    raw = self.aesimg(raw)
+                if not self._is_image(raw):
+                    LOG.debug("data URI 解码后不是图片，len=%d", len(raw))
+                    return ""
+                key = hashlib.md5(raw).hexdigest()
+                self._img_cache[key] = raw
+                if not proxy_base:
+                    return url  # 无代理兜底
+                return self._build_proxy_url(proxy_base, "type=cache&key=" + key)
             except Exception as e:
-                LOG.debug("data URI 编码失败: %s", e)
-                return url
+                LOG.debug("data URI 处理失败: %s", e)
+                return ""
 
-        # 普通 URL 通道
+        # 普通 URL
         if not url.startswith("http"):
             url = self._abs(url)
-        proxy_base = self._get_proxy_base()
         if not proxy_base:
             return url
         return self._build_proxy_url(proxy_base, "url=%s&type=img" % self.e64(url))
@@ -1251,24 +1258,17 @@ class Spider(BaseSpider):
             return "%s&url=%s&type=%s" % (self.getProxyUrl(), self.e64(data), kind)
         return data
 
-    # ==================== localProxy（★ v5 增加 datauri 通道）====================
     def localProxy(self, param):
         try:
             param = param or {}
             t = param.get("type")
 
-            # ★ 通道1：data URI 实时解码（不依赖实例缓存，跨实例可靠）
-            if t == "datauri":
-                return self._handle_datauri(param.get("url") or "")
-
-            # 通道2：实例内存缓存（同实例内可用，作为后备）
             if t == "cache":
                 d = self._img_cache.get(param.get("key"))
                 if d:
                     return [200, self._detect_image_type(d), d]
                 return [404, "text/plain", b"Expired"]
 
-            # 通道3：远程 URL 代理（监控目录、CDN）
             if t in ("img", "image"):
                 raw = param.get("url") or ""
                 return self._proxy_image(raw)
@@ -1284,41 +1284,8 @@ class Spider(BaseSpider):
                         if res is not None else [404, "text/plain", b""])
 
             return self.tsProxy(param.get("url"))
-        except Exception as e:
-            LOG.debug("localProxy 异常: %s", e)
+        except Exception:
             return [404, "text/plain", b""]
-
-    def _handle_datauri(self, token):
-        """实时解码 data URI token，返回图片字节（不依赖任何缓存）"""
-        if not token:
-            return [404, "text/plain", b"no token"]
-        pad = "=" * (-len(token) % 4)
-        try:
-            data_uri = base64.urlsafe_b64decode(token + pad).decode("utf-8", "ignore")
-        except Exception as e:
-            LOG.debug("datauri token 解码失败: %s", e)
-            return [404, "text/plain", b"decode failed"]
-
-        if not data_uri.startswith("data:") or "," not in data_uri:
-            return [404, "text/plain", b"invalid data uri"]
-
-        _head, b64s = data_uri.split(",", 1)
-        b64s = re.sub(r"\s+", "", b64s)
-        pad2 = "=" * (-len(b64s) % 4)
-        try:
-            raw = base64.b64decode(b64s + pad2)
-        except Exception as e:
-            LOG.debug("datauri base64 解码失败: %s", e)
-            return [404, "text/plain", b"b64 failed"]
-
-        if not raw:
-            return [404, "text/plain", b"empty"]
-        if not self._is_image(raw):
-            raw = self.aesimg(raw)
-        if not self._is_image(raw):
-            LOG.debug("datauri 解码后非图片 len=%d", len(raw))
-            return [404, "text/plain", b"not image"]
-        return [200, self._detect_image_type(raw), raw]
 
     def m3Proxy(self, url):
         real = url if str(url).startswith("http") else self.d64(url)
