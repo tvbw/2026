@@ -6,6 +6,7 @@
 - 图片链路：urlsafe b64 + 原URL优先/CDN兜底 + 明图直通 + 解密失败返回原内容
 - CDN 域名：从首页 HTML 动态提取，站点换图床无需改代码
 - 业务保留：正则列表 + 13策略提取 + 剧集聚合 + AES解密 + CDN重写
+- 新增：关联页推荐（播放页显示同列表页其它视频）
 """
 import sys
 import json
@@ -1402,5 +1403,366 @@ auto_install(Spider, Config)
 
 try:
     BaseSpider.register(Spider())
+except Exception:
+    pass
+
+
+# ==================================================================
+# ⑥ 关联页推荐 通用模板 v2（新增功能：播放页显示同列表页其它视频）
+# ==================================================================
+def _install_playlist_extension(_C, **opts):
+    """
+    关联页推荐安装函数（可重复调用，自动防重复 patch）
+
+    ---------- 全部可选参数（有默认值，不传即可） ----------
+    max_items        : int   关联项上限，0 = 不限制      默认 20
+    only_first_src   : bool  只在第一条线路挂关联        默认 False
+    nid_prefix       : str   伪协议前缀                  默认 "nid:"
+    cache_page_limit : int   列表页缓存上限（最近 N 个） 默认 30
+    cache_src_limit  : int   播放源缓存上限              默认 50
+    enable           : bool  总开关，False 时完全不 patch 默认 True
+    """
+    if not opts.get("enable", True):
+        return _C
+    if getattr(_C, "_pl_patched", False):
+        return _C
+    _C._pl_patched = True
+
+    # ---------- 解析配置 ----------
+    MAX_ITEMS       = int(opts.get("max_items", 20))
+    ONLY_FIRST_SRC  = bool(opts.get("only_first_src", False))
+    NID_PREFIX      = opts.get("nid_prefix", "nid:")
+    PAGE_LIMIT      = max(1, int(opts.get("cache_page_limit", 30)))
+    SRC_LIMIT       = max(1, int(opts.get("cache_src_limit", 50)))
+
+    # ---------- 保存原始方法 ----------
+    _orig_init    = getattr(_C, "init", None)
+    _orig_home    = getattr(_C, "homeContent", None)
+    _orig_homev   = getattr(_C, "homeVideoContent", None)
+    _orig_cate    = getattr(_C, "categoryContent", None)
+    _orig_detail  = getattr(_C, "detailContent", None)
+    _orig_search  = getattr(_C, "searchContent", None)
+    _orig_searchp = getattr(_C, "searchContentPage", None)
+    _orig_player  = getattr(_C, "playerContent", None)
+
+    # ==============================================================
+    # 内部工具函数
+    # ==============================================================
+    def _ensure(self):
+        if not hasattr(self, "page_cache"):
+            self.page_cache = {}
+            self.page_index = {}
+            self.page_keys  = []
+            self._src_cache = {}
+
+    def _clean(s):
+        return str(s or "").replace("$", " ").replace("#", " ").strip()
+
+    def _enc(s):
+        try: return quote(str(s or ""), safe="")
+        except Exception: return str(s or "")
+
+    def _dec(s):
+        try: return unquote(str(s or ""))
+        except Exception: return str(s or "")
+
+    def _cache_page(self, key, items):
+        _ensure(self)
+        out = [x for x in (items or []) if isinstance(x, dict) and x.get("vod_id")]
+        if not out:
+            return
+        self.page_cache[key] = out
+        if key in self.page_keys:
+            self.page_keys.remove(key)
+        self.page_keys.append(key)
+        for it in out:
+            self.page_index[str(it["vod_id"])] = key
+        while len(self.page_keys) > PAGE_LIMIT:
+            old = self.page_keys.pop(0)
+            self.page_cache.pop(old, None)
+
+    def _page_of(self, vid):
+        _ensure(self)
+        key = self.page_index.get(str(vid))
+        return list(self.page_cache.get(key, [])) if key in self.page_cache else []
+
+    def _as_result(r):
+        if r is None:
+            return {}
+        if isinstance(r, dict):
+            return r
+        if isinstance(r, (bytes, bytearray)):
+            r = r.decode("utf-8", "ignore")
+        if isinstance(r, str):
+            s = r.strip()
+            if s[:1] in "{[":
+                try:
+                    return json.loads(s)
+                except Exception:
+                    return {}
+        return {}
+
+    def _split_sources(vod):
+        fr = str((vod or {}).get("vod_play_from") or "").split("$$$")
+        ur = str((vod or {}).get("vod_play_url") or "").split("$$$")
+        while len(ur) < len(fr):
+            ur.append("")
+        src = []
+        for i, name in enumerate(fr):
+            parts = []
+            for p in (ur[i] or "").split("#"):
+                if not p:
+                    continue
+                n, u = p.split("$", 1) if "$" in p else (str(i + 1), p)
+                parts.append((_clean(n), u))
+            src.append((_clean(name) or "线路%d" % (i + 1), parts))
+        return [x for x in src if x[1]]
+
+    def _call_detail(self, vid):
+        if not _orig_detail:
+            return {}
+        try:
+            return _as_result(_orig_detail(self, [vid]))
+        except TypeError:
+            try:
+                return _as_result(_orig_detail(self, vid))
+            except Exception:
+                return {}
+        except Exception:
+            return {}
+
+    def _load_src(self, vid):
+        _ensure(self)
+        vid = str(vid)
+        if vid in self._src_cache:
+            return self._src_cache[vid]
+        r = self._pl_call_detail(vid)
+        vod = ((r.get("list") or [None])[0]) or {}
+        src = _split_sources(vod)
+        if len(self._src_cache) >= SRC_LIMIT:
+            try:
+                self._src_cache.pop(next(iter(self._src_cache)))
+            except Exception:
+                pass
+        self._src_cache[vid] = src
+        return src
+
+    def _item_parts(self, it, src_idx, current_sources, current_vid):
+        iid = str(it.get("vod_id") or "")
+        if not iid:
+            return []
+        name = _clean(it.get("vod_name") or iid) or iid
+        if iid == str(current_vid):
+            eps = []
+            if current_sources:
+                eps = (current_sources[src_idx][1]
+                       if src_idx < len(current_sources) and current_sources[src_idx][1]
+                       else current_sources[0][1])
+            if len(eps) > 1:
+                out = []
+                for i, (en, u) in enumerate(eps):
+                    out.append("%s$%s" % (
+                        _clean("%s %s" % (name, en or "%02d" % (i + 1))), u
+                    ))
+                return out
+            if eps:
+                return ["%s$%s" % (name, eps[0][1])]
+            return ["%s$%s%s" % (name, NID_PREFIX, _enc(iid))]
+        return ["%s$%s%s" % (name, NID_PREFIX, _enc(iid))]
+
+    def _apply_playlist(self, vid, vod, items):
+        sources = _split_sources(vod)
+        _ensure(self)
+        self._src_cache[str(vid)] = sources
+        if not items or not sources:
+            return vod
+        ordered = [x for x in items if str(x.get("vod_id")) == str(vid)]
+        ordered += [x for x in items if str(x.get("vod_id")) != str(vid)]
+        plist, seen = [], set()
+        for it in ordered:
+            iid = str(it.get("vod_id") or "")
+            if not iid or iid in seen:
+                continue
+            seen.add(iid)
+            plist.append(it)
+        if not plist:
+            return vod
+        if ONLY_FIRST_SRC:
+            indices = [0]
+        else:
+            indices = list(range(len(sources)))
+        pf, pu = [], []
+        for i in indices:
+            if i >= len(sources):
+                break
+            sname, _e = sources[i]
+            parts = []
+            for it in plist:
+                if MAX_ITEMS > 0 and len(parts) >= MAX_ITEMS:
+                    break
+                parts.extend(self._pl_item_parts(it, i, sources, vid))
+            if not parts:
+                continue
+            pf.append(sname or "线路%d" % (i + 1))
+            pu.append("#".join(parts))
+        if not pf:
+            return vod
+        vod = dict(vod)
+        vod["vod_play_from"] = "$$$".join(pf)
+        vod["vod_play_url"]  = "$$$".join(pu)
+        return vod
+
+    # ==============================================================
+    # 包装后的对外方法
+    # ==============================================================
+    def init(self, *a, **kw):
+        _ensure(self)
+        if _orig_init:
+            return _orig_init(self, *a, **kw)
+
+    def homeContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_home(self, *a, **kw) if _orig_home else {}
+        try: _cache_page(self, ("home",), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+
+    def homeVideoContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_homev(self, *a, **kw) if _orig_homev else {"list": []}
+        try: _cache_page(self, ("homev",), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+
+    def categoryContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_cate(self, *a, **kw) if _orig_cate else {"list": []}
+        try:
+            tid = a[0] if a else kw.get("tid", "")
+            pg  = a[1] if len(a) > 1 else kw.get("pg", "1")
+            ext = a[3] if len(a) > 3 else kw.get("extend", "")
+            _cache_page(self, ("cate", str(tid), str(pg), str(ext)),
+                        _as_result(r).get("list"))
+        except Exception: pass
+        return r
+
+    def searchContent(self, *a, **kw):
+        _ensure(self)
+        if not _orig_search:
+            return {"list": []}
+        r = _orig_search(self, *a, **kw)
+        try:
+            key = a[0] if a else kw.get("key", "")
+            pg  = a[2] if len(a) > 2 else kw.get("pg", "1")
+            _cache_page(self, ("search", str(key), str(pg)), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+
+    def searchContentPage(self, *a, **kw):
+        _ensure(self)
+        if not _orig_searchp:
+            return {"list": []}
+        r = _orig_searchp(self, *a, **kw)
+        try:
+            key = a[0] if a else kw.get("key", "")
+            pg  = a[2] if len(a) > 2 else kw.get("page", kw.get("pg", "1"))
+            _cache_page(self, ("searchp", str(key), str(pg)), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+
+    def detailContent(self, ids, *a, **kw):
+        _ensure(self)
+        if isinstance(ids, (list, tuple)):
+            vid = str(ids[0]) if ids else ""
+            call_ids = list(ids)
+        else:
+            vid = str(ids)
+            call_ids = [vid]
+        if vid.startswith(NID_PREFIX):
+            vid = _dec(vid[len(NID_PREFIX):])
+            call_ids[0] = vid
+        cached = _page_of(self, vid)
+        if _orig_detail:
+            try:
+                r = _orig_detail(self, call_ids, *a, **kw)
+            except TypeError:
+                r = _orig_detail(self, call_ids)
+        else:
+            r = {"list": []}
+        try:
+            rr = _as_result(r)
+            lst = rr.get("list") or []
+            if not lst or not isinstance(lst[0], dict):
+                return r
+            vod = dict(lst[0])
+            vod["vod_id"] = str(vod.get("vod_id") or vid)
+            if not vod.get("vod_name") and cached:
+                hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
+                if hit:
+                    vod["vod_name"] = hit.get("vod_name") or vid
+            if cached:
+                vod = self._pl_apply_playlist(vid, vod, cached)
+            rr = dict(rr)
+            rr["list"] = [vod]
+            if isinstance(r, dict) or r is None:
+                return rr
+            try:
+                return json.dumps(rr, ensure_ascii=False)
+            except Exception:
+                return rr
+        except Exception:
+            return r
+
+    def playerContent(self, flag, id, vipFlags=None, *a, **kw):
+        _ensure(self)
+        s = str(id)
+        if s.startswith(NID_PREFIX):
+            vid = _dec(s[len(NID_PREFIX):])
+            sources = self._pl_load_src(vid)
+            real = ""
+            if sources:
+                picked = None
+                for name, eps in sources:
+                    if str(name) == str(flag) and eps:
+                        picked = eps
+                        break
+                if not picked:
+                    picked = sources[0][1]
+                if picked:
+                    real = picked[0][1]
+            if not real:
+                return {"parse": 0, "jx": 0, "url": "", "err": "关联播放失败"}
+            id = real
+        if not _orig_player:
+            return {"parse": 0, "url": id}
+        try:
+            return _orig_player(self, flag, id, vipFlags, *a, **kw)
+        except TypeError:
+            try:
+                return _orig_player(self, flag, id, vipFlags)
+            except TypeError:
+                return _orig_player(self, flag, id)
+
+    # ==============================================================
+    # 绑定到目标类
+    # ==============================================================
+    _C._pl_call_detail    = _call_detail
+    _C._pl_load_src       = _load_src
+    _C._pl_item_parts     = _item_parts
+    _C._pl_apply_playlist = _apply_playlist
+    if _orig_init:    _C.init              = init
+    if _orig_home:    _C.homeContent       = homeContent
+    if _orig_homev:   _C.homeVideoContent  = homeVideoContent
+    if _orig_cate:    _C.categoryContent   = categoryContent
+    if _orig_search:  _C.searchContent     = searchContent
+    if _orig_searchp: _C.searchContentPage = searchContentPage
+    if _orig_detail:  _C.detailContent     = detailContent
+    if _orig_player:  _C.playerContent     = playerContent
+    return _C
+
+
+# ---------- 调用入口（使用默认参数即可） ----------
+try:
+    _install_playlist_extension(Spider)
 except Exception:
     pass
