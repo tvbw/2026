@@ -1,9 +1,8 @@
 # -*- coding: utf-8 -*-
 """
-91大赛 · 使用【导航探测标准模板v2】域名自愈，原有网页/目录/播放业务逻辑完全保留
-源文件：51cg1.py
-变更：移除原有自定义PublishResolver，接入标准模板PublishResolver+auto_install；网址沿用51cg1原始配置，业务解析全部不动
-修复：_extract_img 对齐 51cg2 getimg 逻辑（去掉 gif、data:image 优先、去掉 lazy-load 属性直取）
+51cg2 · v3分层自愈 + 二级导航下拉平铺完整最终版
+探测顺序：缓存 → SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳板)
+新增：下拉导航子栏目全部平铺输出，命名格式：父菜单·子菜单
 """
 import json
 import re
@@ -12,7 +11,7 @@ import time
 import base64
 import hashlib
 import logging
-from urllib.parse import unquote, urlparse, urljoin
+from urllib.parse import unquote, urlparse, urljoin, quote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from Crypto.Cipher import AES
@@ -25,7 +24,6 @@ except ImportError:
     class BaseSpider:
         def getCache(self, k):    return None
         def setCache(self, k, v): pass
-        def delCache(self, k):    pass
         def getProxyUrl(self):    return ""
 try:
     import urllib3
@@ -39,45 +37,49 @@ if not LOG.handlers:
     LOG.addHandler(_h)
     LOG.setLevel(logging.INFO)
 
+img_cache = {}
+
 # ==================================================================
-# ① Config类：融合【标准探测模板配置】+【51cg1原有全部业务配置】
-# 注意：PUBLISH_URLS / SEED_HOSTS 沿用51cg1原始网址，不修改！
+# ① Config v3分层配置 + 二级导航平铺选择器
 # ==================================================================
 class Config:
-    # ----------------------【导航探测标准模板配置】----------------------
-    SITE_NAME     = "91大赛1"
-    SITE_KEYWORDS = ["91大赛1", "51cg"]
-    PLAY_FROM = "91大赛1"
-    PLAY_FALLBACK_TITLE  = "91大赛1"
+    # 站点身份
+    SITE_NAME     = "91大赛8"
+    SITE_KEYWORDS = ["91大赛", "51爆料", "91大赛8"]
+    PLAY_FROM     = "91大赛8"
+    SITE_MARKERS  = (
+        "post-title", "entry-title", "<article",
+        'class="post', "realtime-card", "candid-video", "video-card",
+    )
+    # 缓存键
+    HOST_CACHE_KEY = "sp91ds_host_v3"
+    PUB_CACHE_KEY  = "sp91ds_pub_v3"
 
-    HOST_CACHE_KEY = "91ds_host_v1"
-    PUB_CACHE_KEY  = "91ds_pub_v1"
-
-    # ========== 按照业务优先级填入网址 ==========
-    # PUBLISH_URLS：二级【真正发布页导航页，有效期约6个月】主发布源
+    # ============ v3三层域名配置 ============
+    # SEED_HOSTS：三级直达真实内容站【最先探测】，无则填 []
+    SEED_HOSTS = [
+        "https://df2q5wu0gtfve.cloudfront.net/",
+    ]
+    # PUBLISH_URLS：二级【真正发布导航页，页面提取候选线路】
     PUBLISH_URLS = [
         "https://91dswz17.com/",
         "https://91dswz16.com/",
         "https://91dswz14.com/",
     ]
-    # SECONDARY_PUBLISH_URLS：一级【跳转域名，保底，有效期约1年，会跳转至二级发布页】
+    # SECONDARY_PUBLISH_URLS：一级跳板域名（仅跳转，跟随跳转链落到二级发布页）
     SECONDARY_PUBLISH_URLS = [
         "https://91dswz14.com/",
     ]
-    # SEED_HOSTS：三级【直达内容站，速度最快，有效期最短约1个月，优先直接探测】
-    SEED_HOSTS = [
-        "https://df2q5wu0gtfve.cloudfront.net/",
-    ]
+    # ======================================
     FALLBACK_HOST = None
 
-    # 探测超时参数（模板标准）
-    PUBLISH_TIMEOUT   = 10
-    PROBE_TIMEOUT     = 10
+    PUBLISH_TIMEOUT   = 12
+    PROBE_TIMEOUT     = 12
     FAST_TIMEOUT      = 8
     PROBE_MIN_HTML    = 1500
     PROBE_MIN_ARTICLE = 1
     PROBE_PATHS       = ("/",)
-    MAX_JUMP          = 3   # 跳转链最大追踪层数，满足 一级域名跳转→二级发布页 的跳转需求
+    MAX_JUMP          = 3
 
     VALID_TLDS = {
         'com', 'net', 'org', 'cc', 'xyz', 'lol', 'vip', 'app', 'top', 'cn',
@@ -103,9 +105,19 @@ class Config:
         'beian.miit.gov.cn', 'wordpress.org', 'wix.com', 'weebly',
         'shopify', '51.la', 'cnzz.com', '51yes', 'navone.cloud',
     )
-    EXTRA_BLACKLIST = ('beian.miit.gov.cn', 'w3.org', 'example.com')
+    EXTRA_BLACKLIST = ()
 
     VERIFY_SSL = False
+    HEADERS = {
+        "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
+                       "AppleWebKit/537.36 (KHTML, like Gecko) "
+                       "Chrome/120.0.0.0 Safari/537.36"),
+        "Accept": ("text/html,application/xhtml+xml,application/xml;q=0.9,"
+                   "image/avif,image/webp,image/apng,*/*;q=0.8"),
+        "Accept-Language": "zh-CN,zh;q=0.9",
+        "Connection": "keep-alive",
+        "Cache-Control": "no-cache",
+    }
     @classmethod
     def match_keyword(cls, text):
         if not text:
@@ -121,28 +133,7 @@ class Config:
                 continue
         return False
 
-    # ----------------------【51cg1原有全部业务配置，完整保留不动】----------------------
-    SITE_MARKERS = [
-        "post-title", "entry-title", "<article", 'class="post',
-        "realtime-card", "candid-video", "video-card",
-    ]
-    NAV_PAGE_KEYWORDS = (
-        "线路一", "线路二", "线路三", "推荐访问", "线路正常",
-        "官方导航", "发布页", "备用线路", "地址发布页", "永久地址", "最新地址",
-    )
-    SEL_ARTICLE      = (
-        "#index article, #archive article, article, "
-        ".realtime-card, .video-card, .video-item, .post-item, .card-item"
-    )
-    SEL_ARTICLE_HOME = (
-        "#index article, article, "
-        ".realtime-card, .video-card, .video-item, .post-item, .card-item"
-    )
-    SEL_PLAYER       = ".dplayer"
-    SEL_CONTENT      = ".post-content, article, .realtime-content"
-    SEL_TAGS         = ".post-tags a, .tags a, .keywords a"
-    SEL_SUMMARY      = ".post-content"
-    SEL_TITLE        = ".post-title, h1"
+    # ============ 二级目录平铺导航配置 ============
     SEL_NAV_ROOT = "ul.navbar-nav.mr-auto"
     SEL_NAV_ITEM = "li.nav-item"
     SEL_NAV_LINK = "a.nav-link"
@@ -171,37 +162,9 @@ class Config:
         ".dropdown-menu a",
     ]
     DEFAULT_CATEGORY = {"type_name": "首页", "type_id": "/"}
-    LINK_KEYWORDS = (
-        "点击观看", "点击播放", "点击进入", "进入观看", "前往观看",
-        "观看", "播放", "视频", "立即观看", "在线观看", "在线播放",
-        "完整版", "高清",
-        "第一弹", "第二弹", "第三弹", "第四弹", "第五弹",
-        "第六弹", "第七弹", "第八弹", "第九弹", "第十弹",
-        "第1集", "第2集", "第3集", "第4集", "第5集",
-        "第6集", "第7集", "第8集", "第9集", "第10集",
-        "第1话", "第2话", "第3话", "第4话", "第5话",
-        "episode", "watch", "play", "full",
-    )
-    LINK_URL_PATTERNS = (
-        r"/vodplay/", r"/vodplay\b", r"/v/\d+", r"/play/",
-        r"/video/", r"/watch/", r"/player/", r"\.m3u8",
-    )
-    IMG_AES_KEYS = [
-        (b"f5d965df75336270", b"97b60394abc2fbe1"),
-        (b"75336270f5d965df", b"abc2fbe197b60394"),
-    ]
-    HEADERS = {
-        "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
-                       "AppleWebKit/537.36 (KHTML, like Gecko) "
-                       "Chrome/120.0.0.0 Safari/537.36"),
-        "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-        "Accept-Language": "zh-CN,zh;q=0.9",
-        "Connection": "keep-alive",
-        "Cache-Control": "no-cache",
-    }
 
 # ==================================================================
-# ②【完整复制导航探测标准模板】PublishResolver，零修改
+# ② v3标准 PublishResolver 完整复制，零修改
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -461,6 +424,7 @@ class PublishResolver:
             self.cache_set(key, json.dumps(d))
         except Exception:
             pass
+
     def resolve(self):
         cached_host = self._read_cache(self.cfg.HOST_CACHE_KEY, "host")
         if cached_host and not self._is_publish_origin(cached_host):
@@ -488,8 +452,17 @@ class PublishResolver:
                     self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                     return hit
             self.log.info("[PUB缓存] 失效: %s", pub_cached)
+
+        # v3顺序：SEED_HOSTS三级直达最先
+        if self.cfg.SEED_HOSTS:
+            self.log.info("[SEED]【三级直达站】探测 %d 个种子", len(self.cfg.SEED_HOSTS))
+            hit = self._probe_hosts(list(self.cfg.SEED_HOSTS))
+            if hit:
+                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
+                return hit
+        # 二级发布页
         for pub_url in self.cfg.PUBLISH_URLS:
-            self.log.info("[一级页] 解析: %s", pub_url)
+            self.log.info("[一级页]【二级发布页】解析: %s", pub_url)
             cands, pub_final = self._resolve_publish_chain(pub_url)
             if pub_final:
                 self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
@@ -498,8 +471,9 @@ class PublishResolver:
                 self.log.info("[一级页] 命中: %s", hit)
                 self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                 return hit
+        # 一级跳板域名
         for fb_url in self.cfg.SECONDARY_PUBLISH_URLS:
-            self.log.info("[二级页] 解析: %s", fb_url)
+            self.log.info("[二级页]【一级跳转域名】解析: %s", fb_url)
             cands, pub_final = self._resolve_publish_chain(fb_url)
             if pub_final:
                 self._write_cache(self.cfg.PUB_CACHE_KEY, {"pub": pub_final})
@@ -508,12 +482,7 @@ class PublishResolver:
                 self.log.info("[二级页] 命中: %s", hit)
                 self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                 return hit
-        if self.cfg.SEED_HOSTS:
-            self.log.info("[SEED] 探测 %d 个种子", len(self.cfg.SEED_HOSTS))
-            hit = self._probe_hosts(list(self.cfg.SEED_HOSTS))
-            if hit:
-                self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
-                return hit
+
         if cached_host and not self._is_publish_origin(cached_host):
             self.log.warning("[回退] 过期 HOST 缓存: %s", cached_host)
             return cached_host
@@ -525,7 +494,7 @@ class PublishResolver:
         return ""
 
 # ==================================================================
-# ③【完整复制导航探测标准模板】auto_install 挂载函数
+# ③ v3标准 auto_install 零侵入挂载
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
     cfg = cfg or Config
@@ -662,8 +631,7 @@ def auto_install(SpiderCls, cfg=None):
     SpiderCls.init = patched_init
 
 # ==================================================================
-# ④ Spider类：全部沿用51cg1业务代码
-# 修复点：_extract_img 完全对齐 51cg2 getimg —— data:image 优先、URL 排除 gif
+# ④ Spider主体：业务逻辑 + 二级导航平铺homeContent
 # ==================================================================
 class Spider(BaseSpider):
     CONFIG = Config
@@ -674,52 +642,37 @@ class Spider(BaseSpider):
             pass
         self.proxies = {}
         self.host = ""
-        self._img_cache = {}
-        self._page_cache = {}
-        self._page_index = {}
-        self._page_keys = []
-        self._detail_cache = {}
+        self.headers = dict(self.CONFIG.HEADERS)
+        self._mem_cache = {}
+
     def init(self, extend=""):
-        # 仅重置内部缓存；域名探测、extend解析全部交给auto_install的patched_init
-        self._img_cache = {}
-        self._page_cache = {}
-        self._page_index = {}
-        self._page_keys = []
-        self._detail_cache = {}
+        global img_cache
+        img_cache.clear()
+        self._mem_cache = {}
         self.proxies = {}
+        self.headers = dict(self.CONFIG.HEADERS)
 
     def getName(self):
-        return "🍉%s|发布页直达版" % self.CONFIG.SITE_NAME
+        return "🍉%s|发布页秒跳自愈版" % self.CONFIG.SITE_NAME
     def isVideoFormat(self, url):
-        return any(ext in (url or "") for ext in (".m3u8", ".mp4", ".ts"))
+        return any(e in (url or "") for e in (".m3u8", ".mp4", ".ts"))
     def manualVideoCheck(self):
         return False
     def destroy(self):
-        self._img_cache.clear()
-        self._page_cache.clear()
-        self._page_index.clear()
-        self._page_keys.clear()
-        self._detail_cache.clear()
-    # -------------------- 基础请求 --------------------
+        global img_cache
+        img_cache.clear()
+        self._mem_cache = {}
+
     def _request(self, url, timeout=None,** kw):
+        kw.setdefault("allow_redirects", True)
         try:
             return requests.get(
                 url, headers=self.headers, proxies=self.proxies,
                 timeout=timeout or self.CONFIG.PROBE_TIMEOUT,
-                verify=False, allow_redirects=True, **kw)
-        except Exception as e:
-            LOG.debug("GET 异常 %s: %s", url, e)
-            return None
-    def _soup(self, url, timeout=None):
-        r = self._request(url, timeout=timeout)
-        if r is None or r.status_code != 200:
-            return None
-        try:
-            return self.getpq(r.text)
+                verify=False, **kw)
         except Exception:
             return None
-    @staticmethod
-    def getpq(data):
+    def getpq(self, data):
         try:
             return pq(data)
         except Exception:
@@ -736,610 +689,683 @@ class Spider(BaseSpider):
             return href
         return self.host + (href if href.startswith("/") else "/" + href)
 
-    # -------------------- 页面级缓存 --------------------
-    def _cache_items(self, key, items):
-        out = [x for x in (items or []) if isinstance(x, dict) and x.get("vod_id")]
-        if not out:
-            return
-        self._page_cache[key] = out
-        if key in self._page_keys:
-            self._page_keys.remove(key)
-        self._page_keys.append(key)
-        for it in out:
-            self._page_index[str(it["vod_id"])] = key
-        while len(self._page_keys) > 30:
-            self._page_cache.pop(self._page_keys.pop(0), None)
-    def _items_of(self, vid):
-        key = self._page_index.get(str(vid))
-        if key is None or key not in self._page_cache:
-            return []
-        return list(self._page_cache.get(key, []))
-    @staticmethod
-    def _encode_nid(vid):
-        try:
-            return base64.b64encode(str(vid).encode("utf-8")).decode("ascii").rstrip("=")
-        except Exception:
-            return ""
-    @staticmethod
-    def _decode_nid(s):
-        s = str(s or "")
-        if s.startswith("nid:"):
-            s = s[4:]
-        if not s:
-            return ""
-        pad = "=" * (-len(s) % 4)
-        try:
-            return base64.b64decode(s + pad).decode("utf-8", "ignore")
-        except Exception:
-            return ""
-    # -------------------- 首页 / 分类 --------------------
+    # ---------- 首页【新增：二级下拉导航平铺】----------
     def homeContent(self, filter=False):
         if not self.host:
             return {"class": [], "list": []}
-        data = self._soup(self.host + "/")
-        if data is None:
-            print(f"[homeContent] 抓取 {self.host} 失败")
+        r = self._request(self.host)
+        if r is None or r.status_code != 200:
             return {"class": [], "list": []}
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
-        if lst:
-            self._cache_items(("home",), lst)
-        if not lst:
-            print(f"[homeContent] 列表解析为空，检查 SEL_ARTICLE_HOME")
-        return {"class": self._parse_classes(data), "list": lst}
+        data = self.getpq(r.text)
+
+        def _parse_classes(html_doc):
+            """二级下拉导航全部平铺，子项命名为「父菜单·子菜单」"""
+            classes, seen = [], set()
+            C = self.CONFIG
+            def _clean_name(name):
+                return " ".join(str(name or "").split())
+            def _add(href, name, parent=""):
+                href = (href or "").strip()
+                name = _clean_name(name)
+                if not href or not name or href == "#":
+                    return
+                low = href.lower()
+                if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
+                    return
+                # 只保留站内路径
+                if not low.startswith("/"):
+                    return
+                # 只保留首页 和 /category/ 栏目，过滤广告、外部链接
+                if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
+                    return
+                if not href.startswith("http"):
+                    href = "/" + href.lstrip("/")
+                if href in seen:
+                    return
+                seen.add(href)
+                show = name
+                if any(c["type_name"] == show for c in classes) and parent:
+                    show = "%s·%s" % (parent, name)
+                classes.append({"type_name": show, "type_id": href})
+
+            root = html_doc(C.SEL_NAV_ROOT).eq(0)
+            if root.length:
+                for li in root.children(C.SEL_NAV_ITEM).items():
+                    a = li.children(C.SEL_NAV_LINK).eq(0)
+                    btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
+                    menu = li("ul.dropdown-menu")
+                    if menu.length:
+                        # 下拉容器，取出父菜单名字，遍历所有子项
+                        parent_name = _clean_name(
+                            (a.text() or "").strip() or (btn.text() or "").strip()
+                            or (li("button.nav-link div").eq(0).text() or "").strip())
+                        for sub_a in menu(C.SEL_SUB_MENU_ITEM).items():
+                            _add(sub_a.attr("href"),
+                                 (sub_a.attr("title") or "").strip() or (sub_a.text() or "").strip(),
+                                 parent_name)
+                    else:
+                        # 普通一级直链
+                        _add(a.attr("href"),
+                             (a.attr("title") or "").strip() or (a.text() or "").strip())
+            # 兜底兼容旧页面，没有mr‑auto根节点时走旧逻辑
+            if not classes:
+                for sel in C.SEL_NAV + C.SEL_SUB_NAV:
+                    try:
+                        for a in html_doc(sel).items():
+                            _add(a.attr("href"),
+                                 (a.attr("title") or "").strip() or (a.text() or "").strip())
+                    except Exception:
+                        continue
+                    if classes:
+                        break
+            # 保证首页排在第一位
+            uniq_list = []
+            seen_names = set()
+            for c in classes:
+                if c["type_id"] in seen_names:
+                    continue
+                seen_names.add(c["type_id"])
+                uniq_list.append(c)
+            home_item = [x for x in uniq_list if x["type_id"] == "/"]
+            other_items = [x for x in uniq_list if x["type_id"] != "/"]
+            if home_item:
+                final_classes = home_item + other_items
+            else:
+                final_classes = uniq_list
+            if not final_classes:
+                final_classes = [dict(C.DEFAULT_CATEGORY)]
+            return final_classes
+
+        classes = _parse_classes(data)
+        lst = self.getlist(data("#index article, article"))
+        return {"class": classes, "list": lst}
+
     def homeVideoContent(self):
         if not self.host:
             return {"list": []}
-        data = self._soup(self.host + "/")
-        if data is None:
+        r = self._request(self.host)
+        if r is None or r.status_code != 200:
             return {"list": []}
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE_HOME))
-        if lst:
-            self._cache_items(("homev",), lst)
-        return {"list": lst}
-    def _parse_classes(self, data):
-        """一级 + 二级目录平铺：
-        - 遍历主导航根节点下的一级 li（含直接链接项和下拉项）
-        - 下拉项取其 ul.dropdown-menu 里的二级链接，全部平铺进 classes
-        - 仅保留站内的 /category/ 内容栏目，自动剔除广告、TG、活动页等干扰链接
-        """
-        classes, seen = [], set()
-        C = self.CONFIG
-        def _clean_name(name):
-            return " ".join(str(name or "").split())
-        def _add(href, name, parent=""):
-            href = (href or "").strip()
-            name = _clean_name(name)
-            if not href or not name or href == "#":
-                return
-            low = href.lower()
-            if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
-                return
-            # 只保留站内路径，剔除 t.me / 联盟广告等站外链接
-            if not low.startswith("/"):
-                return
-            # 只保留“首页”与内容栏目（/category/ 前缀），剔除 share.html、
-            # archives 单页、wish/contribute 等功能页、TG/联盟广告等站外链接
-            if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
-                return
-            if not href.startswith("http"):
-                href = "/" + href.lstrip("/")
-            if href in seen:
-                return
-            seen.add(href)
-            # 重名栏目用父级名区分，如“官方活动”下若有同名子项
-            show = name
-            if any(c["type_name"] == show for c in classes) and parent:
-                show = "%s·%s" % (parent, name)
-            classes.append({"type_name": show, "type_id": href})
-        root = data(C.SEL_NAV_ROOT).eq(0)
-        if root.length:
-            for li in root.children(C.SEL_NAV_ITEM).items():
-                # 一级项名称：直接 <a> 或 <button>（下拉开关）里的文字
-                a = li.children(C.SEL_NAV_LINK).eq(0)
-                btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
-                menu = li("ul.dropdown-menu")
-                if menu.length:
-                    # 下拉容器：取父级名，平铺其全部二级链接
-                    parent = _clean_name(
-                        (a.text() or "").strip() or (btn.text() or "").strip()
-                        or (li("button.nav-link div").eq(0).text() or "").strip())
-                    for sa in menu(C.SEL_SUB_MENU_ITEM).items():
-                        _add(sa.attr("href"),
-                             (sa.attr("title") or "").strip() or (sa.text() or "").strip(),
-                             parent)
-                else:
-                    # 一级直链（如 首页 / 今日吃瓜 / AI成人短剧）
-                    _add(a.attr("href"),
-                         (a.attr("title") or "").strip() or (a.text() or "").strip())
-        # 兜底：兼容旧结构（个别版本没有 mr-auto 根节点）
-        if not classes:
-            for sel in C.SEL_NAV + C.SEL_SUB_NAV:
-                try:
-                    for a in data(sel).items():
-                        _add(a.attr("href"),
-                             (a.attr("title") or "").strip() or (a.text() or "").strip())
-                except Exception:
-                    continue
-                if classes:
-                    break
-        # 去重后保证“首页”在前
-        uniq, seen_names = [], set()
-        for c in classes:
-            if c["type_id"] in seen_names:
-                continue
-            seen_names.add(c["type_id"])
-            uniq.append(c)
-        if any(c["type_id"] == "/" for c in uniq):
-            uniq = ([c for c in uniq if c["type_id"] == "/"] +
-                    [c for c in uniq if c["type_id"] != "/"])
-        if not uniq:
-            uniq = [dict(C.DEFAULT_CATEGORY)]
-        return uniq
-    def _build_page_url(self, tid, pg):
-        tid = str(tid or "/")
-        if tid.startswith("http"):
-            base = tid.rstrip("/")
-        else:
-            base = self._abs(tid).rstrip("/")
-        if pg <= 1:
-            return base + "/"
-        host_ns = self.host.rstrip("/")
-        if base == host_ns:
-            return "%s/page/%d/" % (host_ns, pg)
-        if "/category/" in base or "/tag/" in base:
-            base = re.sub(r"/page/\d+/?$", "", base.rstrip("/"))
-            return "%s/page/%d/" % (base, pg)
-        if "/page/" in base:
-            base = base.split("/page/")[0]
-            return "%s/page/%d/" % (base, pg)
-        return "%s/page/%d/" % (base, pg)
+        data = self.getpq(r.text)
+        return {"list": self.getlist(data("#index article, article"))}
     def categoryContent(self, tid, pg=1, filter=False, extend=None):
-        try:
-            pg = int(pg or 1)
-        except Exception:
-            pg = 1
         if not self.host:
-            return {"list": [], "page": pg, "pagecount": 1, "limit": 90, "total": 0}
-        tid = str(tid or "/")
-        if "@folder" in tid:
-            v = self._getfod(tid.replace("@folder", ""))
-            return {"list": v, "page": 1, "pagecount": 1, "limit": 90, "total": len(v)}
-        url = self._build_page_url(tid, pg)
-        data = self._soup(url)
-        if data is None:
-            print(f"[categoryContent] 抓取失败: {url}")
-            return {"list": [], "page": pg, "pagecount": 9999, "limit": 90, "total": 0}
-        lst = self._getlist(data(self.CONFIG.SEL_ARTICLE), tid)
-        if lst:
-            self._cache_items(("cate", tid, str(pg)), lst)
-        else:
-            print(f"[categoryContent] 列表为空: {url} 检查 SEL_ARTICLE 或页面结构")
-        return {"list": lst, "page": pg, "pagecount": 9999, "limit": 90, "total": 999999}
-    # -------------------- 列表 --------------------
-    def _getlist(self, data, tid=""):
-        videos, seen = [], set()
-        is_folder = "/mrdg" in (tid or "")
-        for k in data.items():
-            a = k if k.is_("a") else k("a").eq(0)
-            href = ((a.attr("href") if a else "") or k.attr("href") or "").strip()
-            if not href or href in ("#", "javascript:;", "javascript:void(0)"):
-                continue
-            title = ""
-            for src_elem in (a, k):
-                if not src_elem:
-                    continue
-                for attr in ("aria-label", "title", "data-title"):
-                    v = (src_elem.attr(attr) or "").strip()
-                    if v:
-                        title = v
-                        break
-                if title:
-                    break
-                img_alt = (src_elem("img").attr("alt") or "").strip()
-                if img_alt:
-                    title = img_alt
-                    break
-            if not title:
-                title = (k("h2").text() or k(".entry-title").text()
-                         or k(".post-title").text() or "").strip()
-            if not title and k.is_("a"):
-                title = (k.text() or "").strip()
-            if not title and a and a.is_("a"):
-                title = (a.text() or "").strip()
-            if not title:
-                continue
-            vid = "%s%s" % (href, "@folder" if is_folder else "")
-            if vid in seen:
-                continue
-            seen.add(vid)
-            remark = ""
-            try:
-                remark = (k("time").text() or "").strip()
-            except Exception:
-                remark = ""
-            if not remark:
-                remark = self._parse_date(k)
-            videos.append({
-                "vod_id": vid,
-                "vod_name": title,
-                "vod_pic": self._extract_img(k),
-                "vod_remarks": remark,
-                "vod_tag": "folder" if is_folder else "",
-                "style": {"type": "rect", "ratio": 1.33},
-            })
-        return videos
-    def _getfod(self, id):
-        data = self._soup(self._abs(id))
-        if data is None:
-            return []
-        out = []
+            return {'list': [], 'page': 1, 'pagecount': 1,
+                    'limit': 90, 'total': 0}
         try:
-            for i, h2 in enumerate(data(".post-content h2").items()):
-                p_txt = data(".post-content p").eq(i * 2)
-                p_img = data(".post-content p").eq(i * 2 + 1)
-                href = p_txt("a").attr("href")
-                if not href:
-                    continue
-                out.append({
-                    "vod_id": href,
-                    "vod_name": (p_txt.text() or "").strip(),
-                    "vod_pic": self._extract_img(p_img),
-                    "vod_remarks": (h2.text() or "").strip(),
-                })
-        except Exception as e:
-            LOG.debug("目录解析异常: %s", e)
-        return out
-    # -------------------- 详情 --------------------
-    def _raw_detail(self, vid):
-        vid = str(vid or "")
-        if vid.endswith("@folder"):
-            vid = vid[:-7]
-        url = self._abs(vid)
-        data = self._soup(url)
-        if data is None:
-            print(f"[detail] 抓取失败: {url}")
-            return [], "", url
-        playlist = self._extract_playlist(data)
-        content = self._extract_content(data) or self.CONFIG.PLAY_FALLBACK_TITLE
-        return playlist, content, url
-    def _raw_detail_cached(self, vid):
-        key = str(vid or "")
-        if key in self._detail_cache:
-            return self._detail_cache[key]
-        result = self._raw_detail(key)
-        self._detail_cache[key] = result
-        while len(self._detail_cache) > 60:
-            first = next(iter(self._detail_cache))
-            self._detail_cache.pop(first, None)
-        return result
+            if '@folder' in tid:
+                v = self.getfod(tid.replace('@folder', ''))
+                return {'list': v, 'page': 1, 'pagecount': 1,
+                        'limit': 90, 'total': len(v)}
+            pg = int(pg) if pg else 1
+            if tid.startswith('http'):
+                base_url = tid.rstrip('/')
+            else:
+                path = tid if tid.startswith('/') else f"/{tid}"
+                base_url = f"{self.host}{path}".rstrip('/')
+            url = f"{base_url}/" if pg == 1 else f"{base_url}/{pg}/"
+            r = self._request(url)
+            if r is None or r.status_code != 200:
+                return {'list': [], 'page': pg, 'pagecount': 9999,
+                        'limit': 90, 'total': 0}
+            data = self.getpq(r.text)
+            videos = self.getlist(
+                data('#archive article, #index article, article'), tid)
+            return {'list': videos, 'page': pg, 'pagecount': 9999,
+                    'limit': 90, 'total': 999999}
+        except Exception:
+            return {'list': [], 'page': 1, 'pagecount': 9999,
+                    'limit': 90, 'total': 0}
+    # ---------- 详情 ----------
     def detailContent(self, ids):
-        orig_vid = str(ids[0] if isinstance(ids, (list, tuple)) else ids)
+        try:
+            if not self.host:
+                return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
+                                  'vod_play_url': '获取失败'}]}
+            url = ids[0] if ids[0].startswith('http') else self._abs(ids[0])
+            r = self._request(url)
+            if r is None or r.status_code != 200:
+                return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
+                                  'vod_play_url': '获取失败'}]}
+            data = self.getpq(r.text)
+            plist, used_names = [], set()
+            if data('.dplayer'):
+                for c, k in enumerate(data('.dplayer').items(), start=1):
+                    try:
+                        cfg_attr = k.attr('data-config')
+                        if not cfg_attr:
+                            continue
+                        video_url = (json.loads(cfg_attr)
+                                     .get('video', {}).get('url', ''))
+                        if not video_url:
+                            continue
+                        ep_name = ''
+                        parent = k.parents().eq(0)
+                        for _ in range(4):
+                            if not parent:
+                                break
+                            heading = parent.find('h2, h3, h4').eq(0).text().strip()
+                            if heading:
+                                ep_name = heading
+                                break
+                            parent = parent.parents().eq(0)
+                        base_name = ep_name or f"视频{c}"
+                        name, n = base_name, 2
+                        while name in used_names:
+                            name = f"{base_name} {n}"
+                            n += 1
+                        used_names.add(name)
+                        plist.append(f"{name}${video_url}")
+                    except Exception:
+                        continue
+            if not plist:
+                content_area = data('.post-content, article')
+                kws = ('点击观看', '观看', '播放', '视频', '第一弹', '第二弹',
+                       '第三弹', '第四弹', '第五弹', '第六弹', '第七弹',
+                       '第八弹', '第九弹', '第十弹')
+                for i, link in enumerate(content_area('a').items(), start=1):
+                    link_text = link.text().strip()
+                    link_href = link.attr('href')
+                    if not link_href or not any(kw in link_text for kw in kws):
+                        continue
+                    ep_name = (link_text.replace('点击观看：', '')
+                                        .replace('点击观看', '').strip()) or f"视频{i}"
+                    if not link_href.startswith('http'):
+                        link_href = (f"{self.host}{link_href}"
+                                     if link_href.startswith('/')
+                                     else f"{self.host}/{link_href}")
+                    plist.append(f"{ep_name}${link_href}")
+            play_url = '#'.join(plist) if plist else f"未找到视频源${url}"
+            # 标签
+            vod_content = ''
+            try:
+                tags, seen_names, seen_ids = [], set(), set()
+                candidates = []
+                for k in data('.tags a, .keywords a, .post-tags a').items():
+                    t, h = k.text().strip(), k.attr('href')
+                    if t and h:
+                        candidates.append({'name': t, 'id': h})
+                candidates.sort(key=lambda x: len(x['name']), reverse=True)
+                for item in candidates:
+                    name, id_ = item['name'], item['id']
+                    if id_ in seen_ids:
+                        continue
+                    if any(name in s for s in seen_names):
+                        continue
+                    target = json.dumps({'id': id_, 'name': name})
+                    tags.append(f'[a=cr:{target}/]{name}[/a]')
+                    seen_names.add(name)
+                    seen_ids.add(id_)
+                vod_content = (' '.join(tags) if tags
+                               else (data('.post-title').text() or ''))
+            except Exception:
+                vod_content = '获取标签失败'
+            if not vod_content:
+                vod_content = data('h1').text() or self.CONFIG.PLAY_FROM
+            return {'list': [{
+                'vod_play_from': self.CONFIG.PLAY_FROM,
+                'vod_play_url':  play_url,
+                'vod_content':   vod_content,
+            }]}
+        except Exception:
+            return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
+                              'vod_play_url': '获取失败'}]}
+    # ---------- 搜索 ----------
+    def searchContent(self, key, quick=False, pg=1):
         if not self.host:
-            return {"list": [{"vod_play_from": self.CONFIG.PLAY_FROM,
-                              "vod_play_url": "获取失败"}]}
-        vid = orig_vid
-        if vid.startswith("nid:"):
-            decoded = self._decode_nid(vid)
-            if decoded:
-                vid = decoded
-                orig_vid = decoded
-        playlist, content, url = self._raw_detail_cached(vid)
-        related = self._items_of(orig_vid)
-        if related:
-            play_url = self._build_playlist_with_related(orig_vid, playlist, related)
-        else:
-            play_url = "#".join(playlist) or ("未找到视频源，请访问网页$" + url)
-        return {"list": [{
-            "vod_play_from": self.CONFIG.PLAY_FROM,
-            "vod_play_url":  play_url,
-            "vod_content":   content,
-        }]}
-    def _build_playlist_with_related(self, vid, own_playlist, related):
-        parts, used = [], set()
-        for p in (own_playlist or []):
-            name = (p.split("$", 1)[0] if "$" in p else p).strip()
-            if not name or name in used:
-                continue
-            used.add(name)
-            parts.append(p)
-        if not parts:
-            cur_name = ""
-            for it in related:
-                if str(it.get("vod_id")) == str(vid):
-                    cur_name = self._clean(it.get("vod_name") or "")
-                    break
-            cur_name = cur_name or "正片"
-            parts.append("%s$nid:%s" % (cur_name, self._encode_nid(vid)))
-            used.add(cur_name)
-        for it in related:
-            iid = str(it.get("vod_id") or "")
-            if not iid or iid == str(vid):
-                continue
-            name = self._clean(it.get("vod_name") or iid) or iid
-            if not name or name in used:
-                continue
-            used.add(name)
-            parts.append("%s$nid:%s" % (name, self._encode_nid(iid)))
-        return "#".join(parts)
-    # -------------------- 播放源 --------------------
-    def _extract_playlist(self, data):
+            return {'list': [], 'page': 1, 'pagecount': 9999}
         try:
-            if data(self.CONFIG.SEL_PLAYER):
-                pl = self._from_dplayer(data)
-                if pl:
-                    return pl
+            pg = int(pg) if pg else 1
+            url = (f"{self.host}/search/{key}/" if pg == 1
+                   else f"{self.host}/search/{key}/{pg}/")
+            r = self._request(url)
+            if r is None or r.status_code != 200:
+                return {'list': [], 'page': pg, 'pagecount': 9999}
+            return {'list': self.getlist(self.getpq(r.text)('article')),
+                    'page': pg, 'pagecount': 9999}
         except Exception:
-            pass
-        return self._from_links(data)
-    def _from_dplayer(self, data):
-        out, used = [], set()
+            return {'list': [], 'page': 1, 'pagecount': 9999}
+    # ---------- 播放 ----------
+    def playerContent(self, flag, id, vipFlags=None):
+        parse = 0 if self.isVideoFormat(id) else 1
+        url = self.proxy(id) if '.m3u8' in id else id
+        return {'parse': parse, 'url': url, 'header': self.headers}
+    def proxy(self, data, kind='m3u8'):
+        if data and self.proxies:
+            return f"{self.getProxyUrl()}&url={self.e64(data)}&type={kind}"
+        return data
+    def localProxy(self, param):
         try:
-            items = list(data(self.CONFIG.SEL_PLAYER).items())
+            t = param.get('type')
+            url = param.get('url')
+            if t == 'cache':
+                key = param.get('key')
+                if content := img_cache.get(key):
+                    return [200, 'image/jpeg', content]
+                return [404, 'text/plain', b'Expired']
+            if t == 'img':
+                real = url if str(url).startswith('http') else self.d64(url)
+                res = self._request(real, timeout=10)
+                if res is None:
+                    return [404, 'text/plain', b'']
+                return [200, 'image/jpeg', self.aesimg(res.content)]
+            if t == 'm3u8':
+                return self.m3Proxy(url)
+            return self.tsProxy(url)
         except Exception:
-            return out
-        for i, k in enumerate(items, 1):
-            try:
-                cfg = json.loads(k.attr("data-config") or "{}")
-                url = (cfg.get("video") or {}).get("url", "")
-                if not url:
-                    continue
-                base = self._near_heading(k) or ("视频%d" % i)
-                out.append("%s$%s" % (self._unique(self._clean(base), used), url))
-            except Exception:
-                continue
-        return out
-    def _from_links(self, data):
-        out, used = [], set()
-        try:
-            links = list(data(self.CONFIG.SEL_CONTENT)("a").items())
-        except Exception:
-            return out
-        for i, link in enumerate(links, 1):
-            txt = (link.text() or "").strip()
-            href = link.attr("href")
-            if not href:
-                continue
-            hit_text = any(kw in txt for kw in self.CONFIG.LINK_KEYWORDS)
-            hit_url = any(re.search(p, href, re.I)
-                          for p in self.CONFIG.LINK_URL_PATTERNS)
-            if not (hit_text or hit_url):
-                continue
-            name = txt.replace("点击观看：", "").replace("点击观看", "").strip()
-            name = self._clean(name) or ("视频%d" % i)
-            out.append("%s$%s" % (self._unique(name, used), self._abs(href)))
-        return out
-    @staticmethod
-    def _clean(s):
-        return str(s or "").replace("$", " ").replace("#", " ").strip()
-    @staticmethod
-    def _unique(name, seen):
-        if name not in seen:
-            seen.add(name)
-            return name
-        c = 2
-        while "%s %d" % (name, c) in seen:
-            c += 1
-        new = "%s %d" % (name, c)
-        seen.add(new)
-        return new
-    @staticmethod
-    def _near_heading(k, levels=4):
-        try:
-            p = k.parents().eq(0)
-        except Exception:
-            return ""
-        for _ in range(levels):
-            if not p:
-                break
-            h = (p.find("h2, h3, h4").eq(0).text() or "").strip()
-            if h:
-                return h
-            p = p.parents().eq(0)
-        return ""
-    def _extract_content(self, data):
-        tags, seen = [], set()
-        try:
-            for k in data(self.CONFIG.SEL_TAGS).items():
-                t = (k.text() or "").strip()
-                h = k.attr("href")
-                if not t or not h or t in seen:
-                    continue
-                seen.add(t)
-                target = json.dumps({"id": h, "name": t})
-                tags.append("[a=cr:%s/]%s[/a]" % (target, t))
-        except Exception:
-            pass
-        if tags:
-            try:
-                summary = (data(self.CONFIG.SEL_SUMMARY).text() or "")[:150].strip()
-            except Exception:
-                summary = ""
-            return " ".join(tags) + (("\n\n" + summary) if summary else "")
-        try:
-            return (data(self.CONFIG.SEL_TITLE).text() or "").strip()
-        except Exception:
-            return ""
-    # -------------------- 图片 / 日期 --------------------
-    def _parse_date(self, k):
-        try:
-            t = k("time").text()
-        except Exception:
-            t = ""
-        if t:
-            return t.strip()
-        try:
-            full = k.text() or ""
-        except Exception:
-            full = ""
-        m = re.search(r"(\d{4}\s*年\s*\d{1,2}\s*月\s*\d{1,2}\s*日)", full)
-        if not m:
-            m = re.search(r"(\d{4}-\d{1,2}-\d{1,2})", full)
-        return m.group(1) if m else ""
-    def _extract_img(self, elem):
-        """对齐 51cg2 getimg：data:image 优先、URL 正则排除 gif、url() 兜底"""
-        if elem is None:
-            return ""
-        try:
-            text = elem("script").text() or ""
-        except Exception:
-            text = ""
-        if m := re.search(r"loadBannerDirect\('([^']+)'", text):
-            return self._proc_url(m.group(1))
-        try:
-            html = elem.outer_html() if hasattr(elem, "outer_html") else str(elem)
-        except Exception:
-            html = str(elem or "")
-        if not html:
-            return ""
-        html = (html.replace("&quot;", '"')
-                    .replace("&apos;", "'")
-                    .replace("&amp;", "&"))
-        if "data:image" in html:
-            if m := re.search(r"(data:image/[a-zA-Z0-9+/=;,]+)", html):
-                return self._proc_url(m.group(1))
-        if m := re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp))', html, re.I):
-            return self._proc_url(m.group(1))
-        if "url(" in html:
-            if m := re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)', html, re.I):
-                return self._proc_url(m.group(1))
-        return ""
-    def _proc_url(self, url):
-        if not url:
-            return ""
-        url = str(url).strip("'\" ")
-        if url.startswith("data:"):
-            try:
-                _, b64s = url.split(",", 1)
-                raw = base64.b64decode(b64s)
-                if not self._is_image(raw):
-                    raw = self.aesimg(raw)
-                key = hashlib.md5(raw).hexdigest()
-                self._img_cache[key] = raw
-                return "%s&type=cache&key=%s" % (self.getProxyUrl(), key)
-            except Exception:
-                return ""
-        return "%s&url=%s&type=img" % (self.getProxyUrl(), self.e64(self._abs(url)))
-    @staticmethod
-    def _is_image(b):
-        return (b.startswith(b"\xff\xd8")
-                or b.startswith(b"\x89PNG")
-                or b.startswith(b"GIF8"))
+            return [404, 'text/plain', b'']
+    def m3Proxy(self, url):
+        real = url if str(url).startswith('http') else self.d64(url)
+        res = self._request(real)
+        if res is None:
+            return [404, 'text/plain', b'']
+        base = res.url.rsplit('/', 1)[0]
+        lines = []
+        for line in res.text.split('\n'):
+            if '#EXT' not in line and line.strip():
+                if not line.startswith('http'):
+                    line = f"{base}/{line}"
+                lines.append(self.proxy(line, 'ts'))
+            else:
+                lines.append(line)
+        return [200, 'application/vnd.apple.mpegurl', '\n'.join(lines)]
+    def tsProxy(self, url):
+        real = url if str(url).startswith('http') else self.d64(url)
+        res = self._request(real)
+        return ([200, 'video/mp2t', res.content]
+                if res is not None else [404, 'text/plain', b''])
+    # ---------- 编解码 / 图片 ----------
+    def e64(self, text):
+        return base64.b64encode(str(text).encode()).decode()
+    def d64(self, text):
+        return base64.b64decode(str(text).encode()).decode()
     def aesimg(self, data):
         if len(data) < 16:
             return data
-        for key, iv in self.CONFIG.IMG_AES_KEYS:
-            if iv:
-                try:
-                    dec = unpad(AES.new(key, AES.MODE_CBC, iv).decrypt(data), 16)
-                    if self._is_image(dec):
-                        return dec
-                except Exception:
-                    pass
+        keys = [(b'f5d965df75336270', b'97b60394abc2fbe1'),
+                (b'75336270f5d965df', b'abc2fbe197b60394')]
+        for k, v in keys:
             try:
-                dec = unpad(AES.new(key, AES.MODE_ECB).decrypt(data), 16)
-                if self._is_image(dec):
+                dec = unpad(AES.new(k, AES.MODE_CBC, v).decrypt(data), 16)
+                if dec.startswith(b'\xff\xd8') or dec.startswith(b'\x89PNG'):
+                    return dec
+            except Exception:
+                pass
+            try:
+                dec = unpad(AES.new(k, AES.MODE_ECB).decrypt(data), 16)
+                if dec.startswith(b'\xff\xd8'):
                     return dec
             except Exception:
                 pass
         return data
-    # -------------------- 搜索 --------------------
-    def searchContent(self, key, quick=False, pg=1):
-        try:
-            pg = int(pg or 1)
-        except Exception:
-            pg = 1
-        if not self.host:
-            return {"list": [], "page": pg, "pagecount": 9999}
-        url = ("%s/search/%s/" % (self.host, key) if pg <= 1
-               else "%s/search/%s/page/%d/" % (self.host, key, pg))
-        data = self._soup(url)
-        if data is None:
-            print(f"[searchContent] 抓取失败: {url}")
-            return {"list": [], "page": pg, "pagecount": 9999}
-        lst = self._getlist(data("article, .realtime-card, .video-card, .video-item"))
-        if lst:
-            self._cache_items(("search", str(key), str(pg)), lst)
-        return {"list": lst, "page": pg, "pagecount": 9999}
-    # -------------------- 播放 / 代理 --------------------
-    def playerContent(self, flag, id, vipFlags=None):
-        s = str(id or "")
-        if s.startswith("nid:"):
-            vid = self._decode_nid(s)
-            if not vid:
-                return {"parse": 0, "url": "", "header": self.headers}
-            playlist, _content, url = self._raw_detail_cached(vid)
-            real = ""
-            if playlist:
-                p0 = playlist[0]
-                real = p0.split("$", 1)[1] if "$" in p0 else p0
-            if not real:
-                real = url
-            s = real
-        parse = 0 if self.isVideoFormat(s) else 1
-        final = self.proxy(s) if ".m3u8" in s else s
-        return {"parse": parse, "url": final, "header": self.headers}
-    def proxy(self, data, kind="m3u8"):
-        if data and self.proxies:
-            return "%s&url=%s&type=%s" % (self.getProxyUrl(), self.e64(data), kind)
-        return data
-    def localProxy(self, param):
-        try:
-            param = param or {}
-            t = param.get("type")
-            if t == "cache":
-                d = self._img_cache.get(param.get("key"))
-                return [200, "image/jpeg", d] if d else [404, "text/plain", b"Expired"]
-            if t == "img":
-                raw = param.get("url") or ""
-                real = raw if raw.startswith("http") else self.d64(raw)
-                res = self._request(real, timeout=10)
-                if res is None:
-                    return [404, "text/plain", b""]
-                return [200, "image/jpeg", self.aesimg(res.content)]
-            if t == "m3u8":
-                return self.m3Proxy(param.get("url"))
-            if t == "mkey":
-                raw = param.get("url") or ""
-                real = raw if raw.startswith("http") else self.d64(raw)
-                res = self._request(real, timeout=10)
-                return ([200, "application/octet-stream", res.content]
-                        if res is not None else [404, "text/plain", b""])
-            return self.tsProxy(param.get("url"))
-        except Exception:
-            return [404, "text/plain", b""]
-    def m3Proxy(self, url):
-        real = url if str(url).startswith("http") else self.d64(url)
-        res = self._request(real)
-        if res is None:
-            return [404, "text/plain", b""]
-        base = res.url.rsplit("/", 1)[0]
-        out, iskey = [], True
-        for line in res.text.split("\n"):
-            if iskey and 'URI="' in line:
-                m = re.search(r'URI="([^"]*)"', line)
-                if m:
-                    out.append(re.sub(r'URI="[^"]*"',
-                                      'URI="%s"' % self.proxy(m.group(1), "mkey"),
-                                      line))
-                    iskey = False
-                    continue
-            if "#EXT" not in line and line.strip():
-                if not line.startswith("http"):
-                    line = "%s/%s" % (base, line)
-                out.append(self.proxy(line, "ts"))
-            else:
-                out.append(line)
-        return [200, "application/vnd.apple.mpegurl", "\n".join(out)]
-    def tsProxy(self, url):
-        real = url if str(url).startswith("http") else self.d64(url)
-        res = self._request(real)
-        return [200, "video/mp2t", res.content] if res is not None else [404, "text/plain", b""]
-    @staticmethod
-    def e64(s):
-        return base64.b64encode(str(s).encode()).decode()
-    @staticmethod
-    def d64(s):
-        return base64.b64decode(str(s).encode()).decode()
+    # ---------- 列表解析 ----------
+    def getlist(self, data, tid=''):
+        videos = []
+        is_folder = '/mrdg' in (tid or '')
+        for k in data.items():
+            card_html = k.outer_html() if hasattr(k, 'outer_html') else str(k)
+            a = k if k.is_('a') else k('a').eq(0)
+            href = a.attr('href')
+            title = (k('h2').text() or k('.entry-title').text()
+                     or k('.post-title').text())
+            if not title and k.is_('a'):
+                title = k.text()
+            if not (href and title):
+                continue
+            videos.append({
+                'vod_id': f"{href}{'@folder' if is_folder else ''}",
+                'vod_name': title.strip(),
+                'vod_pic': self.getimg(k('script').text(), k, card_html),
+                'vod_remarks': k('time').text() or '',
+                'vod_tag': 'folder' if is_folder else '',
+                'style': {"type": "rect", "ratio": 1.33},
+            })
+        return videos
+    def getfod(self, id):
+        url = self._abs(id)
+        r = self._request(url)
+        if r is None:
+            return []
+        data = self.getpq(r.text)
+        videos = []
+        for i, h2 in enumerate(data('.post-content h2').items()):
+            p_txt = data('.post-content p').eq(i * 2)
+            p_img = data('.post-content p').eq(i * 2 + 1)
+            p_html = (p_img.outer_html()
+                      if hasattr(p_img, 'outer_html') else str(p_img))
+            videos.append({
+                'vod_id': p_txt('a').attr('href'),
+                'vod_name': p_txt.text().strip(),
+                'vod_pic': self.getimg('', p_img, p_html),
+                'vod_remarks': h2.text().strip(),
+            })
+        return videos
+    def getimg(self, text, elem=None, html_content=None):
+        if m := re.search(r"loadBannerDirect\('([^']+)'", text or ''):
+            return self._proc_url(m.group(1))
+        if html_content is None and elem is not None:
+            html_content = (elem.outer_html()
+                            if hasattr(elem, 'outer_html') else str(elem))
+        if not html_content:
+            return ''
+        html_content = (html_content.replace('&quot;', '"')
+                                    .replace('&apos;', "'")
+                                    .replace('&amp;', '&'))
+        if 'data:image' in html_content:
+            if m := re.search(r'(data:image/[a-zA-Z0-9+/=;,]+)', html_content):
+                return self._proc_url(m.group(1))
+        if m := re.search(r'(https?://[^"\'\s)]+\.(?:jpg|png|jpeg|webp))',
+                          html_content, re.I):
+            return self._proc_url(m.group(1))
+        if 'url(' in html_content:
+            if m := re.search(r'url\s*\(\s*[\'"]?([^"\'\)]+)[\'"]?\s*\)',
+                              html_content, re.I):
+                return self._proc_url(m.group(1))
+        return ''
+    def _proc_url(self, url):
+        if not url:
+            return ''
+        url = url.strip('\'" ')
+        if url.startswith('data:'):
+            try:
+                _, b64_str = url.split(',', 1)
+                raw = base64.b64decode(b64_str)
+                if not (raw.startswith(b'\xff\xd8')
+                        or raw.startswith(b'\x89PNG')
+                        or raw.startswith(b'GIF8')):
+                    raw = self.aesimg(raw)
+                key = hashlib.md5(raw).hexdigest()
+                img_cache[key] = raw
+                return f"{self.getProxyUrl()}&type=cache&key={key}"
+            except Exception:
+                return ""
+        if not url.startswith('http'):
+            url = (f"{self.host}{url}" if url.startswith('/')
+                   else f"{self.host}/{url}")
+        return f"{self.getProxyUrl()}&url={self.e64(url)}&type=img"
 
-# =========【文件末尾必须执行补丁，完成Spider.init包装】=========
+# ============ 必须执行补丁，包装init ============
 auto_install(Spider, Config)
+
+# ==================================================================
+# ⑤ 原文件自带播放列表增强扩展插件【完整保留不修改】
+# ==================================================================
+def _install_playlist_extension(_C):
+    if getattr(_C, "_pl_patched", False):
+        return _C
+    _C._pl_patched = True
+    _orig_init   = getattr(_C, "init", None)
+    _orig_home   = getattr(_C, "homeContent", None)
+    _orig_homev  = getattr(_C, "homeVideoContent", None)
+    _orig_cate   = getattr(_C, "categoryContent", None)
+    _orig_detail = getattr(_C, "detailContent", None)
+    _orig_search = getattr(_C, "searchContent", None)
+    _orig_searchp= getattr(_C, "searchContentPage", None)
+    _orig_player = getattr(_C, "playerContent", None)
+    def _ensure(self):
+        if not hasattr(self, "page_cache"):
+            self.page_cache, self.page_index, self.page_keys, self._src_cache = {}, {}, [], {}
+    def _clean(s): return str(s or "").replace("$", " ").replace("#", " ").strip()
+    def _enc(s):
+        try: return quote(str(s or ""), safe="")
+        except Exception: return str(s or "")
+    def _dec(s):
+        try: return unquote(str(s or ""))
+        except Exception: return str(s or "")
+    def _cache_page(self, key, items):
+        _ensure(self)
+        out = [x for x in (items or []) if isinstance(x, dict) and x.get("vod_id")]
+        if not out:
+            return
+        self.page_cache[key] = out
+        if key in self.page_keys:
+            self.page_keys.remove(key)
+        self.page_keys.append(key)
+        for it in out:
+            self.page_index[str(it["vod_id"])] = key
+        while len(self.page_keys) > 30:
+            self.page_cache.pop(self.page_keys.pop(0), None)
+    def _page_of(self, vid):
+        _ensure(self)
+        key = self.page_index.get(str(vid))
+        return list(self.page_cache.get(key, [])) if key in self.page_cache else []
+    def _as_result(r):
+        if r is None:
+            return {}
+        if isinstance(r, dict):
+            return r
+        if isinstance(r, (bytes, bytearray)):
+            r = r.decode("utf-8", "ignore")
+        if isinstance(r, str):
+            s = r.strip()
+            if s[:1] in "{[":
+                try:
+                    return json.loads(s)
+                except Exception:
+                    return {}
+        return {}
+    def _split_sources(vod):
+        fr = str((vod or {}).get("vod_play_from") or "").split("$$$")
+        ur = str((vod or {}).get("vod_play_url") or "").split("$$$")
+        while len(ur) < len(fr):
+            ur.append("")
+        src = []
+        for i, name in enumerate(fr):
+            parts = []
+            for p in (ur[i] or "").split("#"):
+                if not p:
+                    continue
+                n, u = p.split("$", 1) if "$" in p else (str(i + 1), p)
+                parts.append((_clean(n), u))
+            src.append((_clean(name) or "线路%d" % (i + 1), parts))
+        return [x for x in src if x[1]]
+    def _call_detail(self, vid):
+        if not _orig_detail:
+            return {}
+        try:
+            return _as_result(_orig_detail(self, [vid]))
+        except TypeError:
+            try:
+                return _as_result(_orig_detail(self, vid))
+            except Exception:
+                return {}
+        except Exception:
+            return {}
+    def _load_src(self, vid):
+        _ensure(self)
+        vid = str(vid)
+        if vid in self._src_cache:
+            return self._src_cache[vid]
+        r = self._pl_call_detail(vid)
+        src = _split_sources(r.get("list", [{}])[0] or {})
+        self._src_cache[vid] = src
+        return src
+    def _item_parts(self, it, src_idx, current_sources, current_vid):
+        iid = str(it.get("vod_id") or "")
+        if not iid:
+            return []
+        name = _clean(it.get("vod_name") or iid) or iid
+        if iid == str(current_vid):
+            eps = []
+            if current_sources:
+                eps = (current_sources[src_idx][1]
+                       if src_idx < len(current_sources) and current_sources[src_idx][1]
+                       else current_sources[0][1])
+            if len(eps) > 1:
+                out = []
+                for i, (en, u) in enumerate(eps):
+                    out.append("%s$%s" % (_clean("%s %s" % (name, en or "%02d" % (i + 1))), u))
+                return out
+            if eps:
+                return ["%s$%s" % (name, eps[0][1])]
+            return ["%s$nid:%s" % (name, _enc(iid))]
+        return ["%s$nid:%s" % (name, _enc(iid))]
+    def _apply_playlist(self, vid, vod, items):
+        sources = _split_sources(vod)
+        _ensure(self)
+        self._src_cache[str(vid)] = sources
+        if not items:
+            return vod
+        ordered = [x for x in items if str(x.get("vod_id")) == str(vid)]
+        ordered += [x for x in items if str(x.get("vod_id")) != str(vid)]
+        plist, seen = [], set()
+        for it in ordered:
+            iid = str(it.get("vod_id") or "")
+            if not iid or iid in seen:
+                continue
+            seen.add(iid)
+            plist.append(it)
+        if not plist:
+            return vod
+        if not sources:
+            sources = [("线路1", [("播放", "nid:%s" % _enc(vid))])]
+        pf, pu = [], []
+        for i, (sname, _e) in enumerate(sources):
+            parts = []
+            for it in plist:
+                parts.extend(self._pl_item_parts(it, i, sources, vid))
+            if not parts:
+                continue
+            pf.append(sname or "线路%d" % (i + 1))
+            pu.append("#".join(parts))
+        if not pf:
+            return vod
+        vod = dict(vod)
+        vod["vod_play_from"] = "$$$".join(pf)
+        vod["vod_play_url"]  = "$$$".join(pu)
+        return vod
+    def init(self, *a, **kw):
+        _ensure(self)
+        if _orig_init:
+            return _orig_init(self, *a, **kw)
+    def homeContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_home(self, *a, **kw) if _orig_home else {}
+        try: _cache_page(self, ("home",), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+    def homeVideoContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_homev(self, *a, **kw) if _orig_homev else {"list": []}
+        try: _cache_page(self, ("homev",), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+    def categoryContent(self, *a, **kw):
+        _ensure(self)
+        r = _orig_cate(self, *a, **kw) if _orig_cate else {"list": []}
+        try:
+            tid = a[0] if a else kw.get("tid", "")
+            pg  = a[1] if len(a) > 1 else kw.get("pg", "1")
+            ext = a[3] if len(a) > 3 else kw.get("extend", "")
+            _cache_page(self, ("cate", str(tid), str(pg), str(ext)),
+                        _as_result(r).get("list"))
+        except Exception: pass
+        return r
+    def searchContent(self, *a, **kw):
+        _ensure(self)
+        if not _orig_search:
+            return {"list": []}
+        r = _orig_search(self, *a, **kw)
+        try:
+            key = a[0] if a else kw.get("key", "")
+            pg  = a[2] if len(a) > 2 else kw.get("pg", "1")
+            _cache_page(self, ("search", str(key), str(pg)), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+    def searchContentPage(self, *a, **kw):
+        _ensure(self)
+        if not _orig_searchp:
+            return {"list": []}
+        r = _orig_searchp(self, *a, **kw)
+        try:
+            key = a[0] if a else kw.get("key", "")
+            pg  = a[2] if len(a) > 2 else kw.get("page", kw.get("pg", "1"))
+            _cache_page(self, ("searchp", str(key), str(pg)), _as_result(r).get("list"))
+        except Exception: pass
+        return r
+    def detailContent(self, ids, *a, **kw):
+        _ensure(self)
+        if isinstance(ids, (list, tuple)):
+            vid = str(ids[0]) if ids else ""
+            call_ids = list(ids)
+        else:
+            vid = str(ids)
+            call_ids = [vid]
+        if vid.startswith("nid:"):
+            vid = _dec(vid[4:])
+            call_ids[0] = vid
+        cached = _page_of(self, vid)
+        if _orig_detail:
+            try:
+                r = _orig_detail(self, call_ids, *a, **kw)
+            except TypeError:
+                r = _orig_detail(self, call_ids)
+        else:
+            r = {"list": []}
+        try:
+            rr = _as_result(r)
+            lst = rr.get("list") or []
+            if not lst or not isinstance(lst[0], dict):
+                return r
+            vod = dict(lst[0])
+            vod["vod_id"] = str(vod.get("vod_id") or vid)
+            if not vod.get("vod_name") and cached:
+                hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
+                if hit:
+                    vod["vod_name"] = hit.get("vod_name") or vid
+            if cached:
+                vod = self._pl_apply_playlist(vid, vod, cached)
+            rr = dict(rr)
+            rr["list"] = [vod]
+            if isinstance(r, dict) or r is None:
+                return rr
+            try:
+                return json.dumps(rr, ensure_ascii=False)
+            except Exception:
+                return rr
+        except Exception:
+            return r
+    def playerContent(self, flag, id, vipFlags=None, *a, **kw):
+        _ensure(self)
+        s = str(id)
+        if s.startswith("nid:"):
+            vid = _dec(s[4:])
+            sources = self._pl_load_src(vid)
+            real = ""
+            if sources:
+                picked = None
+                for name, eps in sources:
+                    if str(name) == str(flag) and eps:
+                        picked = eps
+                        break
+                if not picked:
+                    picked = sources[0][1]
+                if picked:
+                    real = picked[0][1]
+            id = real if real and not str(real).startswith("nid:") else vid
+        if not _orig_player:
+            return {"parse": 0, "url": id}
+        try:
+            return _orig_player(self, flag, id, vipFlags, *a, **kw)
+        except TypeError:
+            try:
+                return _orig_player(self, flag, id, vipFlags)
+            except TypeError:
+                return _orig_player(self, flag, id)
+    _C._pl_call_detail    = _call_detail
+    _C._pl_load_src       = _load_src
+    _C._pl_item_parts     = _item_parts
+    _C._pl_apply_playlist = _apply_playlist
+    if _orig_init:    _C.init              = init
+    if _orig_home:    _C.homeContent       = homeContent
+    if _orig_homev:   _C.homeVideoContent  = homeVideoContent
+    if _orig_cate:    _C.categoryContent   = categoryContent
+    if _orig_search:  _C.searchContent     = searchContent
+    if _orig_searchp: _C.searchContentPage = searchContentPage
+    if _orig_detail:  _C.detailContent     = detailContent
+    if _orig_player:  _C.playerContent     = playerContent
+    return _C
+try:
+    _install_playlist_extension(Spider)
+except Exception:
+    pass
