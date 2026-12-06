@@ -4,7 +4,9 @@
 探测顺序：缓存 → SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳板)
 新增：下拉导航子栏目全部平铺输出，命名格式：父菜单·子菜单
 修复：列表解析改为正则（与 91ds1 一致），修复 vod_id / vod_pic / 详情海报
-修复：播放链路对齐 91ds1，parse=0 直链 + Referer/Origin + urlsafe b64
+★ 修复播放（对齐 91大赛.py）：parse=0 直链 + JSON header；Referer/Origin 用
+  详情页 canonical / og:url 提取的原始源站域名，兜底用视频 URL 的 origin。
+  彻底移除 m3u8/ts 代理相关代码路径。
 """
 import json
 import re
@@ -640,6 +642,8 @@ class Spider(BaseSpider):
         self.host = ""
         self.headers = dict(self.CONFIG.HEADERS)
         self._mem_cache = {}
+        # ★ 修复播放：详情页提取的"原始源站域名"，用于构造播放 Referer/Origin
+        self._canonical_origin = ""
 
     def init(self, extend=""):
         global img_cache
@@ -647,11 +651,12 @@ class Spider(BaseSpider):
         self._mem_cache = {}
         self.proxies = {}
         self.headers = dict(self.CONFIG.HEADERS)
+        self._canonical_origin = ""
 
     def getName(self):
         return "🍉%s|发布页秒跳自愈版" % self.CONFIG.SITE_NAME
 
-    # ★ 修复播放：不做扩展名嗅探，直接交给 playerContent 决定
+    # ★ 修复播放：不再做扩展名嗅探
     def isVideoFormat(self, url):
         return True
 
@@ -825,7 +830,26 @@ class Spider(BaseSpider):
                                   'vod_play_url': '获取失败'}]}
             data = self.getpq(r.text)
             plist, used_names = [], set()
-            # ★ 修复：新增海报 / 标题提取
+
+            # ★ 修复播放：从详情页 HTML 提取"原始源站域名"
+            #   优先级：<link rel="canonical"> → <meta property="og:url">
+            #   这是构造播放 Referer/Origin 的正确来源（对齐 91大赛.py 里的 xurl）
+            try:
+                can_m = (
+                    re.search(
+                        r'<link[^>]+rel=["\']canonical["\'][^>]+href=["\']'
+                        r'(https?://[^/"\']+)', r.text, re.I)
+                    or re.search(
+                        r'<meta[^>]+property=["\']og:url["\'][^>]+content=["\']'
+                        r'(https?://[^/"\']+)', r.text, re.I)
+                )
+                if can_m:
+                    self._canonical_origin = can_m.group(1).rstrip('/')
+                    LOG.info("[canonical] 原始源站域名: %s", self._canonical_origin)
+            except Exception:
+                pass
+
+            # 标题 / 海报
             title = ''
             pic = ''
             for p in [
@@ -845,7 +869,6 @@ class Spider(BaseSpider):
                             continue
                         cfg_json = json.loads(cfg_attr)
                         video_url = cfg_json.get('video', {}).get('url', '')
-                        # ★ 修复：从 dplayer config 中提取海报
                         if not pic:
                             pic_raw = cfg_json.get('video', {}).get('pic', '')
                             if pic_raw:
@@ -871,7 +894,6 @@ class Spider(BaseSpider):
                         plist.append(f"{name}${video_url}")
                     except Exception:
                         continue
-            # ★ 修复：兜底提取 og:image / data-xkrkllgl
             if not pic:
                 pic_m = re.search(r'<meta[^>]*property="og:image"[^>]*content="([^"]*)"', r.text)
                 if pic_m:
@@ -929,7 +951,6 @@ class Spider(BaseSpider):
                 vod_content = '获取标签失败'
             if not vod_content:
                 vod_content = data('h1').text() or self.CONFIG.PLAY_FROM
-            # ★ 修复：返回 vod_pic / vod_name
             return {'list': [{
                 'vod_play_from': self.CONFIG.PLAY_FROM,
                 'vod_play_url':  play_url,
@@ -941,7 +962,7 @@ class Spider(BaseSpider):
             return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
                               'vod_play_url': '获取失败'}]}
 
-    # ---------- 搜索（★ 修复播放：兼容 91ds1 的 searchContentPage 签名） ----------
+    # ---------- 搜索 ----------
     def searchContent(self, key, quick=False, pg=1, *a, **kw):
         return self.searchContentPage(key, quick, pg)
 
@@ -955,58 +976,70 @@ class Spider(BaseSpider):
             r = self._request(url)
             if r is None or r.status_code != 200:
                 return {'list': [], 'page': pg, 'pagecount': 9999}
-            # ★ 修复：传原始 html
             return {'list': self.getlist(r.text),
                     'page': pg, 'pagecount': 9999}
         except Exception:
             return {'list': [], 'page': 1, 'pagecount': 9999}
 
-    # ============ ★ 修复播放：核心 playerContent（对齐 91ds1） ============
+    # ============ ★ 修复播放：彻底重写 playerContent（对齐 91大赛.py） ============
     def playerContent(self, flag, id, vipFlags=None, *a, **kw):
         """
-        参考 91ds1：直接返回原始直链 + Referer/Origin，parse=0，
-        header 以 JSON 字符串返回，避免本地代理链路断链导致的"无法播放"。
+        完全对照 91大赛.py：
+        - parse = 0，直链交给播放器
+        - header 为 JSON 字符串，仅含 UA / Referer / Origin
+        - Referer/Origin 必须是"原始源站域名"，而不是 CDN 探测域名
+          来源优先级：
+            1) 详情页 canonical / og:url 提取的 origin（等价于参考代码的 xurl）
+            2) 视频 URL 自身的 origin（视频在独立 CDN 时最保险）
+            3) self.host（兜底）
+        这样即可与 91大赛.py 里 "Referer = xurl + '/'" 效果一致，
+        避免 CDN 域名做 Referer 被防盗链拦截导致的"持续缓冲"。
         """
         play_url = str(id or '').strip()
         if not play_url:
-            return {'parse': 0, 'playUrl': '', 'url': '', 'header': {}}
-        # 相对路径补全
+            return {"parse": 0, "playUrl": "", "url": "", "header": ""}
         if not play_url.startswith('http'):
             try:
                 play_url = self._abs(play_url)
             except Exception:
                 pass
+
+        # 视频 URL 的 origin
+        video_origin = ""
         try:
-            ua = (self.headers or {}).get('User-Agent') \
-                 or self.CONFIG.HEADERS.get('User-Agent', '')
+            p = urlparse(play_url)
+            if p.scheme and p.netloc:
+                video_origin = f"{p.scheme}://{p.netloc}"
+        except Exception:
+            pass
+
+        ref_origin = (getattr(self, '_canonical_origin', '')
+                      or video_origin
+                      or (self.host or '')).rstrip('/')
+
+        try:
+            ua = ((self.headers or {}).get('User-Agent')
+                  or self.CONFIG.HEADERS.get('User-Agent', ''))
         except Exception:
             ua = self.CONFIG.HEADERS.get('User-Agent', '')
-        host = self.host or ''
+
         return {
-            'parse': 0,
-            'playUrl': '',
-            'url': play_url,
-            'header': json.dumps({
-                'User-Agent': ua,
-                'Referer':    host + '/',
-                'Origin':     host,
+            "parse": 0,
+            "playUrl": "",
+            "url": play_url,
+            "header": json.dumps({
+                "User-Agent": ua,
+                "Referer":    (ref_origin + '/') if ref_origin else '',
+                "Origin":     ref_origin,
             }, ensure_ascii=False),
         }
 
-    # ============ ★ 修复播放：proxy 拼接 + b64 改 urlsafe ============
-    def proxy(self, data, kind='m3u8'):
-        if not data:
-            return data
-        try:
-            base = self.getProxyUrl() or ''
-        except Exception:
-            base = ''
-        if not base:
-            return data
-        sep = '&' if '?' in base else '?'
-        return f"{base}{sep}url={self.e64(data)}&type={kind}"
-
+    # ============ ★ 修复播放：彻底精简 localProxy，仅保留图片代理 ============
     def localProxy(self, param):
+        """
+        仅用于图片（含 AES 加密图）与 dataURL 缓存。
+        m3u8/ts 代理已彻底移除，播放走播放器直连。
+        """
         try:
             t = param.get('type')
             url = param.get('url')
@@ -1015,45 +1048,24 @@ class Spider(BaseSpider):
                 if content := img_cache.get(key):
                     return [200, 'image/jpeg', content]
                 return [404, 'text/plain', b'Expired']
-            if t == 'img':
+            if t in ('img', 'image'):
                 real = url if str(url).startswith('http') else self.d64(url)
+                if not real:
+                    return [404, 'text/plain', b'']
                 res = self._request(real, timeout=10)
                 if res is None:
                     return [404, 'text/plain', b'']
                 return [200, 'image/jpeg', self.aesimg(res.content)]
-            if t == 'm3u8':
-                return self.m3Proxy(url)
-            return self.tsProxy(url)
+            return [404, 'text/plain', b'unsupported type']
         except Exception:
             return [404, 'text/plain', b'']
-    def m3Proxy(self, url):
-        real = url if str(url).startswith('http') else self.d64(url)
-        res = self._request(real)
-        if res is None:
-            return [404, 'text/plain', b'']
-        base = res.url.rsplit('/', 1)[0]
-        lines = []
-        for line in res.text.split('\n'):
-            if '#EXT' not in line and line.strip():
-                if not line.startswith('http'):
-                    line = f"{base}/{line}"
-                lines.append(self.proxy(line, 'ts'))
-            else:
-                lines.append(line)
-        return [200, 'application/vnd.apple.mpegurl', '\n'.join(lines)]
-    def tsProxy(self, url):
-        real = url if str(url).startswith('http') else self.d64(url)
-        res = self._request(real)
-        return ([200, 'video/mp2t', res.content]
-                if res is not None else [404, 'text/plain', b''])
 
-    # ---------- 编解码 / 图片 ----------
-    # ★ 修复播放：urlsafe base64 + 去 padding（与 91ds1 一致）
+    # ---------- 编解码（仅图片用，urlsafe） ----------
     def e64(self, text):
-        return base64.urlsafe_b64encode(str(text).encode('utf-8')).decode('utf-8').rstrip('=')
+        return base64.urlsafe_b64encode(
+            str(text).encode('utf-8')).decode('utf-8').rstrip('=')
 
     def d64(self, text):
-        """兼容 urlsafe / 标准 base64，自动补 padding"""
         s = str(text or '')
         pad = '=' * ((4 - len(s) % 4) % 4)
         b = (s + pad).encode('utf-8')
@@ -1086,17 +1098,11 @@ class Spider(BaseSpider):
                 pass
         return data
 
-    # ---------- 列表解析【★ 核心修复：改用正则，参考 91ds1】----------
+    # ---------- 列表解析 ----------
     def getlist(self, data, tid=''):
-        """
-        解析列表。
-        data 可以是 html 字符串（推荐）或 pyquery 对象。
-        兼容 91大赛 Xc_home_article-si / Xc_archive-si 结构。
-        """
         videos = []
         is_folder = '/mrdg' in (tid or '')
 
-        # 统一成 html 字符串
         if isinstance(data, str):
             html = data
         elif hasattr(data, 'outer_html'):
@@ -1122,7 +1128,6 @@ class Spider(BaseSpider):
                     html, re.S,
                 )
             if not items:
-                # 兜底：直接扫 a 卡片
                 for block, href in re.findall(
                     r'(<a\s[^>]*href="([^"]*)"[^>]*>.*?</a>)', html, re.S
                 ):
@@ -1197,7 +1202,6 @@ class Spider(BaseSpider):
         return videos
 
     def _extract_list_image(self, block):
-        """★ 修复：参考 91ds1._extract_list_image 的提取顺序"""
         if not block:
             return ''
         xk = re.search(r'data-xkrkllgl="([^"]+)"', block)
@@ -1262,11 +1266,9 @@ class Spider(BaseSpider):
         return ''
 
     def _proc_url(self, url):
-        """★ 修复：代理不可用时兜底返回原始 URL，避免残缺 &url=..."""
         if not url:
             return ''
         url = url.strip('\'" ')
-        # data: 图片
         if url.startswith('data:'):
             try:
                 _, b64_str = url.split(',', 1)
@@ -1279,22 +1281,20 @@ class Spider(BaseSpider):
                 img_cache[key] = raw
                 proxy_base = self.getProxyUrl() or ''
                 if not proxy_base:
-                    return url  # 无代理时直接返回 data URL
+                    return url
                 sep = '&' if '?' in proxy_base else '?'
                 return f"{proxy_base}{sep}type=cache&key={key}"
             except Exception:
                 return ""
-        # 补全相对路径
         if not url.startswith('http'):
             url = (f"{self.host}{url}" if url.startswith('/')
                    else f"{self.host}/{url}")
-        # 代理兜底
         try:
             proxy_base = self.getProxyUrl() or ''
         except Exception:
             proxy_base = ''
         if not proxy_base:
-            return url  # ★ 无代理直接返回原图 URL，至少 vod_pic 不为空
+            return url
         sep = '&' if '?' in proxy_base else '?'
         return f"{proxy_base}{sep}url={self.e64(url)}&type=img"
 
@@ -1302,7 +1302,8 @@ class Spider(BaseSpider):
 auto_install(Spider, Config)
 
 # ==================================================================
-# ⑤ 原文件自带播放列表增强扩展插件【完整保留不修改】
+# ⑤ 播放列表增强扩展（多集展示），仅保留 detailContent 侧
+#     playerContent 侧的 nid: 包装已经与新 playerContent 兼容，无需修改
 # ==================================================================
 def _install_playlist_extension(_C):
     if getattr(_C, "_pl_patched", False):
@@ -1527,7 +1528,6 @@ def _install_playlist_extension(_C):
                 hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
                 if hit:
                     vod["vod_name"] = hit.get("vod_name") or vid
-            # ★ 修复：从缓存页补齐 vod_pic
             if not vod.get("vod_pic") and cached:
                 hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
                 if hit and hit.get("vod_pic"):
