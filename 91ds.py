@@ -3,6 +3,7 @@
 51cg2 · v3分层自愈 + 二级导航下拉平铺完整最终版
 探测顺序：缓存 → SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳板)
 新增：下拉导航子栏目全部平铺输出，命名格式：父菜单·子菜单
+修复：列表解析改为正则（与 91ds1 一致），修复 vod_id / vod_pic / 详情海报
 """
 import json
 import re
@@ -50,27 +51,24 @@ class Config:
     SITE_MARKERS  = (
         "post-title", "entry-title", "<article",
         'class="post', "realtime-card", "candid-video", "video-card",
+        "Xc_home_article", "Xc_archive", "/archives/",
     )
     # 缓存键
     HOST_CACHE_KEY = "sp91ds_host_v3"
     PUB_CACHE_KEY  = "sp91ds_pub_v3"
 
     # ============ v3三层域名配置 ============
-    # SEED_HOSTS：三级直达真实内容站【最先探测】，无则填 []
     SEED_HOSTS = [
         "https://df2q5wu0gtfve.cloudfront.net/",
     ]
-    # PUBLISH_URLS：二级【真正发布导航页，页面提取候选线路】
     PUBLISH_URLS = [
         "https://91dswz17.com/",
         "https://91dswz16.com/",
         "https://91dswz14.com/",
     ]
-    # SECONDARY_PUBLISH_URLS：一级跳板域名（仅跳转，跟随跳转链落到二级发布页）
     SECONDARY_PUBLISH_URLS = [
         "https://91dswz14.com/",
     ]
-    # ======================================
     FALLBACK_HOST = None
 
     PUBLISH_TIMEOUT   = 12
@@ -453,14 +451,12 @@ class PublishResolver:
                     return hit
             self.log.info("[PUB缓存] 失效: %s", pub_cached)
 
-        # v3顺序：SEED_HOSTS三级直达最先
         if self.cfg.SEED_HOSTS:
             self.log.info("[SEED]【三级直达站】探测 %d 个种子", len(self.cfg.SEED_HOSTS))
             hit = self._probe_hosts(list(self.cfg.SEED_HOSTS))
             if hit:
                 self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                 return hit
-        # 二级发布页
         for pub_url in self.cfg.PUBLISH_URLS:
             self.log.info("[一级页]【二级发布页】解析: %s", pub_url)
             cands, pub_final = self._resolve_publish_chain(pub_url)
@@ -471,7 +467,6 @@ class PublishResolver:
                 self.log.info("[一级页] 命中: %s", hit)
                 self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                 return hit
-        # 一级跳板域名
         for fb_url in self.cfg.SECONDARY_PUBLISH_URLS:
             self.log.info("[二级页]【一级跳转域名】解析: %s", fb_url)
             cands, pub_final = self._resolve_publish_chain(fb_url)
@@ -712,10 +707,8 @@ class Spider(BaseSpider):
                 low = href.lower()
                 if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
                     return
-                # 只保留站内路径
                 if not low.startswith("/"):
                     return
-                # 只保留首页 和 /category/ 栏目，过滤广告、外部链接
                 if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
                     return
                 if not href.startswith("http"):
@@ -735,7 +728,6 @@ class Spider(BaseSpider):
                     btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
                     menu = li("ul.dropdown-menu")
                     if menu.length:
-                        # 下拉容器，取出父菜单名字，遍历所有子项
                         parent_name = _clean_name(
                             (a.text() or "").strip() or (btn.text() or "").strip()
                             or (li("button.nav-link div").eq(0).text() or "").strip())
@@ -744,10 +736,8 @@ class Spider(BaseSpider):
                                  (sub_a.attr("title") or "").strip() or (sub_a.text() or "").strip(),
                                  parent_name)
                     else:
-                        # 普通一级直链
                         _add(a.attr("href"),
                              (a.attr("title") or "").strip() or (a.text() or "").strip())
-            # 兜底兼容旧页面，没有mr‑auto根节点时走旧逻辑
             if not classes:
                 for sel in C.SEL_NAV + C.SEL_SUB_NAV:
                     try:
@@ -758,7 +748,6 @@ class Spider(BaseSpider):
                         continue
                     if classes:
                         break
-            # 保证首页排在第一位
             uniq_list = []
             seen_names = set()
             for c in classes:
@@ -777,7 +766,8 @@ class Spider(BaseSpider):
             return final_classes
 
         classes = _parse_classes(data)
-        lst = self.getlist(data("#index article, article"))
+        # ★ 修复：直接传原始 html，让 getlist 用正则解析
+        lst = self.getlist(r.text)
         return {"class": classes, "list": lst}
 
     def homeVideoContent(self):
@@ -786,8 +776,9 @@ class Spider(BaseSpider):
         r = self._request(self.host)
         if r is None or r.status_code != 200:
             return {"list": []}
-        data = self.getpq(r.text)
-        return {"list": self.getlist(data("#index article, article"))}
+        # ★ 修复：传原始 html
+        return {"list": self.getlist(r.text)}
+
     def categoryContent(self, tid, pg=1, filter=False, extend=None):
         if not self.host:
             return {'list': [], 'page': 1, 'pagecount': 1,
@@ -808,14 +799,14 @@ class Spider(BaseSpider):
             if r is None or r.status_code != 200:
                 return {'list': [], 'page': pg, 'pagecount': 9999,
                         'limit': 90, 'total': 0}
-            data = self.getpq(r.text)
-            videos = self.getlist(
-                data('#archive article, #index article, article'), tid)
+            # ★ 修复：传原始 html + tid
+            videos = self.getlist(r.text, tid)
             return {'list': videos, 'page': pg, 'pagecount': 9999,
                     'limit': 90, 'total': 999999}
         except Exception:
             return {'list': [], 'page': 1, 'pagecount': 9999,
                     'limit': 90, 'total': 0}
+
     # ---------- 详情 ----------
     def detailContent(self, ids):
         try:
@@ -829,14 +820,31 @@ class Spider(BaseSpider):
                                   'vod_play_url': '获取失败'}]}
             data = self.getpq(r.text)
             plist, used_names = [], set()
+            # ★ 修复：新增海报 / 标题提取
+            title = ''
+            pic = ''
+            for p in [
+                r'<h1[^>]*class="[^"]*title[^"]*"[^>]*>(.*?)</h1>',
+                r'<meta[^>]*property="og:title"[^>]*content="([^"]*)"',
+                r'<title>(.*?)</title>',
+            ]:
+                m = re.search(p, r.text, re.S)
+                if m:
+                    title = re.sub(r'<[^>]+>', '', m.group(1)).strip()
+                    break
             if data('.dplayer'):
                 for c, k in enumerate(data('.dplayer').items(), start=1):
                     try:
                         cfg_attr = k.attr('data-config')
                         if not cfg_attr:
                             continue
-                        video_url = (json.loads(cfg_attr)
-                                     .get('video', {}).get('url', ''))
+                        cfg_json = json.loads(cfg_attr)
+                        video_url = cfg_json.get('video', {}).get('url', '')
+                        # ★ 修复：从 dplayer config 中提取海报
+                        if not pic:
+                            pic_raw = cfg_json.get('video', {}).get('pic', '')
+                            if pic_raw:
+                                pic = self._proc_url(pic_raw)
                         if not video_url:
                             continue
                         ep_name = ''
@@ -858,6 +866,20 @@ class Spider(BaseSpider):
                         plist.append(f"{name}${video_url}")
                     except Exception:
                         continue
+            # ★ 修复：兜底提取 og:image / data-xkrkllgl
+            if not pic:
+                pic_m = re.search(r'<meta[^>]*property="og:image"[^>]*content="([^"]*)"', r.text)
+                if pic_m:
+                    pic = self._proc_url(pic_m.group(1))
+            if not pic:
+                xk = re.search(r'data-xkrkllgl="([^"]+)"', r.text)
+                if xk:
+                    pic = self._proc_url(xk.group(1))
+            if not pic:
+                img_m = re.search(r'<img[^>]+src="([^"]+)"', r.text)
+                if img_m:
+                    pic = self._proc_url(img_m.group(1))
+
             if not plist:
                 content_area = data('.post-content, article')
                 kws = ('点击观看', '观看', '播放', '视频', '第一弹', '第二弹',
@@ -902,14 +924,18 @@ class Spider(BaseSpider):
                 vod_content = '获取标签失败'
             if not vod_content:
                 vod_content = data('h1').text() or self.CONFIG.PLAY_FROM
+            # ★ 修复：返回 vod_pic / vod_name
             return {'list': [{
                 'vod_play_from': self.CONFIG.PLAY_FROM,
                 'vod_play_url':  play_url,
                 'vod_content':   vod_content,
+                'vod_name':      title or self.CONFIG.PLAY_FROM,
+                'vod_pic':       pic or '',
             }]}
         except Exception:
             return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
                               'vod_play_url': '获取失败'}]}
+
     # ---------- 搜索 ----------
     def searchContent(self, key, quick=False, pg=1):
         if not self.host:
@@ -921,10 +947,12 @@ class Spider(BaseSpider):
             r = self._request(url)
             if r is None or r.status_code != 200:
                 return {'list': [], 'page': pg, 'pagecount': 9999}
-            return {'list': self.getlist(self.getpq(r.text)('article')),
+            # ★ 修复：传原始 html
+            return {'list': self.getlist(r.text),
                     'page': pg, 'pagecount': 9999}
         except Exception:
             return {'list': [], 'page': 1, 'pagecount': 9999}
+
     # ---------- 播放 ----------
     def playerContent(self, flag, id, vipFlags=None):
         parse = 0 if self.isVideoFormat(id) else 1
@@ -974,11 +1002,24 @@ class Spider(BaseSpider):
         res = self._request(real)
         return ([200, 'video/mp2t', res.content]
                 if res is not None else [404, 'text/plain', b''])
+
     # ---------- 编解码 / 图片 ----------
     def e64(self, text):
         return base64.b64encode(str(text).encode()).decode()
+
     def d64(self, text):
-        return base64.b64decode(str(text).encode()).decode()
+        """★ 修复：兼容标准 / urlsafe base64，自动补 padding"""
+        s = str(text)
+        pad = '=' * ((4 - len(s) % 4) % 4)
+        try:
+            return base64.b64decode((s + pad).encode()).decode()
+        except Exception:
+            pass
+        try:
+            return base64.urlsafe_b64decode((s + pad).encode()).decode()
+        except Exception:
+            return ''
+
     def aesimg(self, data):
         if len(data) < 16:
             return data
@@ -998,29 +1039,139 @@ class Spider(BaseSpider):
             except Exception:
                 pass
         return data
-    # ---------- 列表解析 ----------
+
+    # ---------- 列表解析【★ 核心修复：改用正则，参考 91ds1】----------
     def getlist(self, data, tid=''):
+        """
+        解析列表。
+        data 可以是 html 字符串（推荐）或 pyquery 对象。
+        兼容 91大赛 Xc_home_article-si / Xc_archive-si 结构。
+        """
         videos = []
         is_folder = '/mrdg' in (tid or '')
-        for k in data.items():
-            card_html = k.outer_html() if hasattr(k, 'outer_html') else str(k)
-            a = k if k.is_('a') else k('a').eq(0)
-            href = a.attr('href')
-            title = (k('h2').text() or k('.entry-title').text()
-                     or k('.post-title').text())
-            if not title and k.is_('a'):
-                title = k.text()
-            if not (href and title):
-                continue
-            videos.append({
-                'vod_id': f"{href}{'@folder' if is_folder else ''}",
-                'vod_name': title.strip(),
-                'vod_pic': self.getimg(k('script').text(), k, card_html),
-                'vod_remarks': k('time').text() or '',
-                'vod_tag': 'folder' if is_folder else '',
-                'style': {"type": "rect", "ratio": 1.33},
-            })
+
+        # 统一成 html 字符串
+        if isinstance(data, str):
+            html = data
+        elif hasattr(data, 'outer_html'):
+            try:
+                html = data.outer_html()
+            except Exception:
+                html = str(data)
+        else:
+            html = str(data or '')
+
+        if not html:
+            return videos
+
+        try:
+            items = re.findall(
+                r'<li class="(?:Xc_home_article-si|Xc_archive-si)[^"]*"[^>]*>(.*?)</li>',
+                html, re.S,
+            )
+            if not items:
+                items = re.findall(
+                    r'<(?:article|div)\s[^>]*class="[^"]*(?:post|article|card)[^"]*"[^>]*>'
+                    r'(.*?)</(?:article|div)>',
+                    html, re.S,
+                )
+            if not items:
+                # 兜底：直接扫 a 卡片
+                for block, href in re.findall(
+                    r'(<a\s[^>]*href="([^"]*)"[^>]*>.*?</a>)', html, re.S
+                ):
+                    title_m = (re.search(r'title="([^"]*)"', block)
+                               or re.search(r'alt="([^"]*)"', block))
+                    title = title_m.group(1) if title_m else ''
+                    if not title:
+                        text_m = re.search(r'>([^<]+)</a>', block)
+                        title = text_m.group(1).strip() if text_m else ''
+                    if not title:
+                        continue
+                    pic = self._extract_list_image(block) or ''
+                    vid_m = re.search(r'/archives/(\d+)/', href)
+                    vid = vid_m.group(1) if vid_m else href
+                    remarks_m = re.search(r'<time[^>]*>(.*?)</time>', block, re.S)
+                    remarks = (re.sub(r'<[^>]+>', '', remarks_m.group(1)).strip()
+                               if remarks_m else '')
+                    videos.append({
+                        "vod_id": f"{vid}{'@folder' if is_folder else ''}",
+                        "vod_name": title,
+                        "vod_pic": pic,
+                        "vod_remarks": remarks,
+                        "vod_tag": 'folder' if is_folder else '',
+                        "style": {"type": "rect", "ratio": 1.33},
+                    })
+                return videos
+
+            for item in items:
+                a_match = re.search(r'<a\s[^>]*href="([^"]+)"[^>]*title="([^"]*)"', item)
+                if not a_match:
+                    a_match = re.search(
+                        r'<a\s[^>]*href="([^"]+)"[^>]*>.*?<img[^>]*alt="([^"]*)"',
+                        item, re.S,
+                    )
+                if not a_match:
+                    a_match = re.search(
+                        r'<a\s[^>]*href="([^"]+)"[^>]*>(.*?)</a>', item, re.S
+                    )
+                    if a_match:
+                        title_text = re.sub(r'<[^>]+>', '', a_match.group(2)).strip()
+                        a_match = (a_match.group(1), title_text) if title_text else None
+                if not a_match:
+                    continue
+
+                if isinstance(a_match, tuple):
+                    href, title = a_match
+                else:
+                    href = a_match.group(1)
+                    title = (a_match.group(2).strip()
+                             if a_match.lastindex and a_match.lastindex >= 2 else '')
+                    if not title:
+                        t = re.search(r'<img[^>]*alt="([^"]*)"', item)
+                        title = t.group(1).strip() if t else ''
+
+                pic = self._extract_list_image(item) or ''
+                vid_m = re.search(r'/archives/(\d+)/', href)
+                vid = vid_m.group(1) if vid_m else href
+                remarks_m = (re.search(r'<div class="last">(.*?)</div>', item, re.S)
+                             or re.search(r'<time[^>]*>(.*?)</time>', item, re.S))
+                remarks = (re.sub(r'<[^>]+>', '', remarks_m.group(1)).strip()
+                           if remarks_m else '')
+                videos.append({
+                    "vod_id": f"{vid}{'@folder' if is_folder else ''}",
+                    "vod_name": title,
+                    "vod_pic": pic,
+                    "vod_remarks": remarks,
+                    "vod_tag": 'folder' if is_folder else '',
+                    "style": {"type": "rect", "ratio": 1.33},
+                })
+        except Exception as e:
+            print(f"getlist 解析出错: {e}")
         return videos
+
+    def _extract_list_image(self, block):
+        """★ 修复：参考 91ds1._extract_list_image 的提取顺序"""
+        if not block:
+            return ''
+        xk = re.search(r'data-xkrkllgl="([^"]+)"', block)
+        if xk and xk.group(1).strip():
+            return self._proc_url(xk.group(1).strip())
+        for attr in ('data-src', 'data-original', 'data-lazy', 'data-img', 'data-url'):
+            m = re.search(rf'{attr}="([^"]+)"', block)
+            if m:
+                val = m.group(1).strip()
+                if val and 'zw.png' not in val and 'lazyload' not in val:
+                    return self._proc_url(val)
+        src = re.search(r'<img[^>]*src="([^"]+)"', block)
+        if src:
+            val = src.group(1).strip()
+            if (val and 'zw.png' not in val and 'lazyload' not in val
+                    and not val.startswith('data:')):
+                return self._proc_url(val)
+        return ''
+
+    # ---------- 详情分页（/mrdg）保留 getfod + getimg ----------
     def getfod(self, id):
         url = self._abs(id)
         r = self._request(url)
@@ -1040,6 +1191,7 @@ class Spider(BaseSpider):
                 'vod_remarks': h2.text().strip(),
             })
         return videos
+
     def getimg(self, text, elem=None, html_content=None):
         if m := re.search(r"loadBannerDirect\('([^']+)'", text or ''):
             return self._proc_url(m.group(1))
@@ -1062,10 +1214,13 @@ class Spider(BaseSpider):
                               html_content, re.I):
                 return self._proc_url(m.group(1))
         return ''
+
     def _proc_url(self, url):
+        """★ 修复：代理不可用时兜底返回原始 URL，避免残缺 &url=..."""
         if not url:
             return ''
         url = url.strip('\'" ')
+        # data: 图片
         if url.startswith('data:'):
             try:
                 _, b64_str = url.split(',', 1)
@@ -1076,13 +1231,26 @@ class Spider(BaseSpider):
                     raw = self.aesimg(raw)
                 key = hashlib.md5(raw).hexdigest()
                 img_cache[key] = raw
-                return f"{self.getProxyUrl()}&type=cache&key={key}"
+                proxy_base = self.getProxyUrl() or ''
+                if not proxy_base:
+                    return url  # 无代理时直接返回 data URL
+                sep = '&' if '?' in proxy_base else '?'
+                return f"{proxy_base}{sep}type=cache&key={key}"
             except Exception:
                 return ""
+        # 补全相对路径
         if not url.startswith('http'):
             url = (f"{self.host}{url}" if url.startswith('/')
                    else f"{self.host}/{url}")
-        return f"{self.getProxyUrl()}&url={self.e64(url)}&type=img"
+        # 代理兜底
+        try:
+            proxy_base = self.getProxyUrl() or ''
+        except Exception:
+            proxy_base = ''
+        if not proxy_base:
+            return url  # ★ 无代理直接返回原图 URL，至少 vod_pic 不为空
+        sep = '&' if '?' in proxy_base else '?'
+        return f"{proxy_base}{sep}url={self.e64(url)}&type=img"
 
 # ============ 必须执行补丁，包装init ============
 auto_install(Spider, Config)
@@ -1313,6 +1481,11 @@ def _install_playlist_extension(_C):
                 hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
                 if hit:
                     vod["vod_name"] = hit.get("vod_name") or vid
+            # ★ 修复：从缓存页补齐 vod_pic
+            if not vod.get("vod_pic") and cached:
+                hit = next((x for x in cached if str(x.get("vod_id")) == vid), None)
+                if hit and hit.get("vod_pic"):
+                    vod["vod_pic"] = hit["vod_pic"]
             if cached:
                 vod = self._pl_apply_playlist(vid, vod, cached)
             rr = dict(rr)
