@@ -1,10 +1,7 @@
 # -*- coding: utf-8 -*-
 """
-91黑料 · 发布页自愈版 v3 + 播放关联推荐
-================================
-- 采用v3分层域名配置：SEED_HOSTS(三级直达) → PUBLISH_URLS(二级发布页) → SECONDARY_PUBLISH_URLS(一级跳转)
-- Spider 类：移除手工get_working_host，全部交由PublishResolver自动获取host
-- 新增：播放页面关联页推荐扩展
+91大赛 · 发布页自愈版v3【修复版】+播放页关联推荐
+修复：移除get_working_host，host完全交给auto_install自动注入，不会被业务init覆盖
 """
 import sys
 import json
@@ -20,6 +17,7 @@ import requests
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import unpad
 from pyquery import PyQuery as pq
+
 sys.path.append("..")
 try:
     from base.spider import Spider as BaseSpider
@@ -28,43 +26,48 @@ except ImportError:
         def getCache(self, k):    return None
         def setCache(self, k, v): pass
         def getProxyUrl(self):    return ""
+
 try:
     import urllib3
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 except Exception:
     pass
+
 img_cache = {}
 LOG = logging.getLogger("publish_resolver")
 if not LOG.handlers:
     _h = logging.StreamHandler()
     _h.setFormatter(logging.Formatter("[%(name)s] %(message)s"))
     LOG.addHandler(_h)
-    LOG.setLevel(logging.INFO)
+LOG.setLevel(logging.INFO)
+
 # ==================================================================
-# ① 站点配置 Config（v3分层，使用附件最新网址）
+# ① 站点配置 Config（v3分层）
 # ==================================================================
 class Config:
     # ---------- 站点身份 [改] ----------
-    SITE_NAME     = "91黑料"
-    SITE_KEYWORDS = ["91黑料", "91爆料", "91cg"]
+    SITE_NAME     = "91大赛"
+    SITE_KEYWORDS = ["91大赛", "91爆料", "91cg"]
     SITE_MARKERS  = (
         "post-title", "entry-title", "<article",
         'class="post', "realtime-card", "candid-video", "video-card",
     )
     PLAY_FROM = "91吃瓜中心"
     # ---------- 缓存键 [改] ----------
-    HOST_CACHE_KEY = "sp91hl_host_v3"
-    PUB_CACHE_KEY  = "sp91hl_pub_v3"
+    HOST_CACHE_KEY = "sp91ds_host_v3"
+    PUB_CACHE_KEY  = "sp91ds_pub_v3"
     # ==============================================
-    # v3分层域名配置 来自附件最新网址
+    # v3分层域名配置
     # SEED_HOSTS：三级【直达真实内容站，速度最快，有效期最短，最先探测】不是发布页！
     SEED_HOSTS = [
-        "https://hl91w.com/",
+        "https://df2q5wu0gtfve.cloudfront.net/",
+        "https://blanket.qbjpobhq.cc/",
     ]
     # PUBLISH_URLS：二级【真正发布页/导航页，页面提取线路候选域名】
     PUBLISH_URLS = [
-        "https://91hl6.com/",
-        "https://91hl7.com/",
+        "https://91dswz17.com/",
+        "https://91dswz16.com/",
+        "https://91dswz14.com/",
     ]
     # SECONDARY_PUBLISH_URLS：一级【跳转域名，有效期最长，只会跳转至二级发布页】
     SECONDARY_PUBLISH_URLS = []
@@ -131,8 +134,9 @@ class Config:
             except Exception:
                 continue
         return False
+
 # ==================================================================
-# ② 发布页解析器 PublishResolver （完整移植通用模板v3版本，无需修改）
+# ② 发布页解析器 PublishResolver v3
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -457,16 +461,12 @@ class PublishResolver:
             return fb
         self.log.error("[失败] 未解析到可用内容站")
         return ""
+
 # ==================================================================
-# ③ 零侵入挂载 auto_install（完整移植v3模板，防重复包装、提前解析代理、支持注入钩子）
+# ③ 零侵入挂载 auto_install
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
-    """
-    用法：文件末尾加一行 auto_install(Spider, Config)
-    效果：包装 Spider.init，自动解析发布页并注入 host
-    """
     cfg = cfg or Config
-    # 防止重复包装
     if getattr(SpiderCls, "_auto_install_done", False):
         return
     SpiderCls._auto_install_done = True
@@ -491,7 +491,6 @@ def auto_install(SpiderCls, cfg=None):
         )
         return resolver.resolve()
     def _inject(self, host):
-        # 覆盖所有常见 base url 属性名
         for attr in ("host", "baseUrl", "base_url", "url",
                      "siteUrl", "main_url", "domain", "api"):
             if hasattr(self, attr):
@@ -503,20 +502,17 @@ def auto_install(SpiderCls, cfg=None):
             self.host = host
         except Exception:
             pass
-        # headers 补 Origin / Referer
         try:
             if not getattr(self, "headers", None):
                 self.headers = dict(cfg.HEADERS)
             self.headers.update({"Origin": host, "Referer": host + "/"})
         except Exception:
             pass
-        # proxies 兜底
         try:
             if not hasattr(self, "proxies") or self.proxies is None:
                 self.proxies = {}
         except Exception:
             pass
-        # post‑inject 钩子
         for hook_name in ("_detect_cdn_host", "_on_host_injected", "_after_host_inject"):
             hook = getattr(self, hook_name, None)
             if callable(hook):
@@ -560,7 +556,6 @@ def auto_install(SpiderCls, cfg=None):
         except Exception:
             pass
     def patched_init(self, extend="", *args, **kwargs):
-        # 提前解析 proxies，探测阶段即可走代理
         _early_parse_proxies(self, extend)
         host = ""
         try:
@@ -583,8 +578,9 @@ def auto_install(SpiderCls, cfg=None):
             except Exception:
                 pass
     SpiderCls.init = patched_init
+
 # ==================================================================
-# ④ 原 Spider 业务类：删除手工 get_working_host，host全部由PublishResolver自动注入
+# ④ Spider业务类【修复】：删除get_working_host，init不再手动self.host=xxx
 # ==================================================================
 class Spider(BaseSpider):
     def init(self, extend=""):
@@ -600,11 +596,12 @@ class Spider(BaseSpider):
             'Connection': 'keep-alive',
             'Cache-Control': 'no-cache',
         }
-        # host 由auto_install自动注入，不再手工探测
+        # host完全由auto_install的_inject注入，这里禁止手动赋值！
         self.headers.update({'Origin': self.host, 'Referer': f"{self.host}/"})
         print(f"使用站点: {self.host}")
+
     def getName(self):
-        return "🌈 91黑料|终极完美版"
+        return "🌈 91大赛|终极完美版"
     def isVideoFormat(self, url):
         return any(ext in (url or '') for ext in ['.m3u8', '.mp4', '.ts'])
     def manualVideoCheck(self):
@@ -612,13 +609,14 @@ class Spider(BaseSpider):
     def destroy(self):
         global img_cache
         img_cache.clear()
+
     def homeContent(self, filter):
             self.session.get(self.host, proxies=self.proxies, timeout=6)
             classes = [
                  {'type_name': '今日热料','type_id': '/category/wpcz/'},
                  {'type_name': 'top热榜','type_id': '/category/toprb/'},
-                 {'type_name': '明星黑料','type_id': '/category/whmx/'},
-                 {'type_name': '网红黑料','type_id': '/category/mrdg/'},
+                 {'type_name': '明星大赛','type_id': '/category/whmx/'},
+                 {'type_name': '网红大赛','type_id': '/category/mrdg/'},
                  {'type_name': '校园风情','type_id': '/category/xyfq/'},
                  {'type_name': '免费擦边短剧','type_id': '/category/duanju/'},
                  {'type_name': '91原创','type_id': '/category/91yc/'},
@@ -732,10 +730,10 @@ class Spider(BaseSpider):
             except Exception:
                 vod_content = '获取标签失败'
             if not vod_content:
-                vod_content = data('h2').text() or '91黑料'
-            return {'list': [{'vod_play_from': '91黑料', 'vod_play_url': play_url, 'vod_content': vod_content}]}
+                vod_content = data('h2').text() or '91大赛'
+            return {'list': [{'vod_play_from': '91大赛', 'vod_play_url': play_url, 'vod_content': vod_content}]}
         except:
-            return {'list': [{'vod_play_from': '91黑料', 'vod_play_url': '获取失败'}]}
+            return {'list': [{'vod_play_from': '91大赛', 'vod_play_url': '获取失败'}]}
     def searchContent(self, key, quick, pg="1"):
         try:
             pg = int(pg) if pg else 1
@@ -879,19 +877,9 @@ class Spider(BaseSpider):
         except: return pq(data.encode('utf-8'))
 
 # ==================================================================
-# 【播放页面关联页推荐扩展 v2】
+# 播放页关联推荐v2扩展
 # ==================================================================
 def _install_playlist_extension(_C, **opts):
-    """
-    关联页推荐安装函数（可重复调用，自动防重复 patch）
-    ---------- 全部可选参数（有默认值，不传即可） ----------
-    max_items        : int   关联项上限，0 = 不限制      默认 20
-    only_first_src   : bool  只在第一条线路挂关联        默认 False
-    nid_prefix       : str   伪协议前缀                  默认 "nid:"
-    cache_page_limit : int   列表页缓存上限（最近 N 个） 默认 30
-    cache_src_limit  : int   播放源缓存上限              默认 50
-    enable           : bool  总开关，False 时完全不 patch 默认 True
-    """
     if not opts.get("enable", True):
         return _C
     if getattr(_C, "_pl_patched", False):
@@ -1201,10 +1189,10 @@ def _install_playlist_extension(_C, **opts):
     return _C
 
 # ==================================================================
-# ⑤ 挂载：必须放在 Spider 类定义之后
-# ==================================================================
+# 挂载顺序【非常重要，不能调换】
+# 第一步：域名自动探测补丁
 auto_install(Spider, Config)
-# 挂载播放关联推荐
+# 第二步：挂载播放关联推荐扩展
 try:
     _install_playlist_extension(Spider)
 except Exception:
