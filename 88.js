@@ -107,17 +107,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "🔞SUPJAV1",
-      "name": "🔞SUPJAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/supjav.py"
-    },
-    {
+
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
       "type": 3,
@@ -161,17 +151,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/MissavVip.py"
     },
     {
-      "key": "missav555",
-      "name": "5❤️missav555【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
-    },
-    {
+
       "key": "csp_XYQHiker_javffm",
       "name": "4❤️JAVFFM【🔞】",
       "type": 3,
@@ -187,10 +167,18 @@
       }
     },
     {
-      "key": "搜AV资源",
-      "name": "🔞搜AV资源",
+      "key": "精品资源",
+      "name": "🔞精品资源",
       "type": 1,
-      "api": "https://souavzy.net/api.php/provide/vod/mm3u8/",
+      "api": "https://jp98.vip/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+     "key": "番茄资源",
+      "name": "🔞番茄资源",
+      "type": 1,
+      "api": "http://fhapi9.com/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
     },
@@ -203,6 +191,14 @@
       "quickSearch": 1
     },
     {
+      "key": "搜AV资源",
+      "name": "🔞搜AV资源",
+      "type": 1,
+      "api": "https://souavzy.net/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
       "key": "森林资源",
       "name": "🔞森林资源",
       "type": 1,
@@ -211,18 +207,7 @@
       "quickSearch": 1
     },
     {
-      "key": "ss采集聚合",
-      "name": "5❤️ss采集聚合｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
-    },
-    {
+
       "key": "🍁麻豆视频",
       "name": "🍁麻豆视频",
       "type": 3,
@@ -355,6 +340,18 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Cam4.py"
+    },
+    {
+      "key": "ss采集聚合",
+      "name": "5❤️ss采集聚合｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
     },
     {
       "key": "连播18AV",
@@ -879,6 +876,17 @@
       "api": "http://pglblb.test.upcdn.net/2026py/test/rouav.py"
     },
     {
+      "key": "🔞SUPJAV1",
+      "name": "🔞SUPJAV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/supjav.py"
+    },
+    {
       "key": "🔞好色TV",
       "name": "🔞好色TV",
       "type": 3,
@@ -957,6 +965,17 @@
       },
       "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ru.py",
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ru.py"
+    },
+    {
+      "key": "missav555",
+      "name": "5❤️missav555【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
     },
     {
       "key": "py_4K_93合1",
