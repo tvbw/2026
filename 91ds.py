@@ -57,8 +57,8 @@ class Config:
     ]
     # 二级导航发布页域名
     PUBLISH_URLS = [
-        "shturl.cc/EXCz5KPJBrd",
-        "shturl.cc/vd3Jjbvzz9X",
+        "https://91dswz17.com/",
+        "https://91dswz16.com/",
         "https://91dswz14.com/",
     ]
     SECONDARY_PUBLISH_URLS = []
