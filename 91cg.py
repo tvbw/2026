@@ -45,7 +45,7 @@ LOG = logging.getLogger(__name__)
 class SiteConfig:
     # ---- 三级域名列表 ----
     SEED_HOSTS = [
-        "https://but.ecxpeyyv.cc/",
+        "https://d1rekbxpsbjh1x.cloudfront.net/",
         "https://adopt.ecxpeyyv.cc/",
     ]
     FALLBACK_HOST  = None
