@@ -107,18 +107,18 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "短剧大全",
-      "name": "5❤️短剧大全【🔞】",
+
+      "key": "红果黄剧2",
+      "name": "5❤️红果黄剧【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/duanju202610.js"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
     },
     {
-
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
       "type": 3,
@@ -1422,6 +1422,17 @@
         "ratio": 1.66
       },
       "changeable": 1
+    },
+    {
+      "key": "红果黄剧1",
+      "name": "5❤️红果黄剧1【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/duanju202610.js"
     },
     {
       "key": "csp_xbpq_麻豆av",
