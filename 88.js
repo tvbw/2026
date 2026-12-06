@@ -107,6 +107,17 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
+      "key": "短剧大全",
+      "name": "5❤️短剧大全【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/duanju202610.js"
+    },
+    {
 
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
@@ -1079,18 +1090,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/推特APP.py"
     },
     {
-      "key": "短剧大全",
-      "name": "5❤️短剧大全【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/duanju202610.js"
-    },
-    {
-
       "key": "🔞杏吧资源",
       "name": "🔞杏吧资源",
       "type": 1,
