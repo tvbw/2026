@@ -66,7 +66,7 @@ class Config:
 
     # ---------- 发布页锚点 [改] ----------
     PUBLISH_URLS = [
-        "https://91hl7.com/",
+        "https://hl91w.com/",
     ]
     SECONDARY_PUBLISH_URLS = [
         "https://hl91w.com/",
