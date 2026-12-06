@@ -1,29 +1,33 @@
 # -*- coding: utf-8 -*-
 """
-51cg2 · v3分层自愈 + 二级导航下拉平铺
-★ 修复播放（对照 91hl.py / 91大赛.py 能播案例）：
-  1. 探测阶段识别 CDN 域名（cloudfront/cdn/akamai/...），自动从 canonical/og:url
-     提取原始站域名并验证可访问；用原始站作为 self.host → Referer/Origin 天然正确。
-  2. playerContent 返回 dict header（不再 JSON 序列化），isVideoFormat 改回扩展名判断，
-     有 proxies 时走本地 m3u8 代理，无 proxies 时直连 —— 与 91hl.py 播放链路一致。
-  3. detailContent 增强视频 URL 提取（data-config → script 正则 → a 标签兜底），
-     过滤掉站内页面 URL，避免"获取的链接是页面"。
+91大赛8 · 91hl 骨架 + 91ds 增强版
+========================================
+【主体】91hl.py（可播放案例）：init/get_working_host/playerContent/localProxy 等
+【增强】91ds.py：
+   - 发布页自愈（SEED_HOSTS → PUBLISH_URLS → SECONDARY，带缓存）
+   - 二级/三级导航平铺（父菜单·子菜单）
+   - 播放页关联推荐（playlist extension）
+   - 海报 vod_pic、多源视频 URL 提取（data-config → script 正则 → a 标签）
+【关键修复】
+   - SEED_HOSTS 使用原始站域名，移除 cloudfront
+   - _probe_one 检测到 CDN 特征（cloudfront/akamai/...）自动跳过
+   - playerContent 完全采用 91hl 写法：parse=0/1 + Referer/Origin + dict header
 """
+import sys
 import json
 import re
-import sys
 import time
 import base64
 import hashlib
 import logging
-from base64 import b64encode, b64decode
-from urllib.parse import unquote, urlparse, urljoin, quote
+from base64 import b64decode, b64encode
+from urllib.parse import urlparse, urljoin, unquote, quote
 from concurrent.futures import ThreadPoolExecutor, as_completed
 import requests
 from Crypto.Cipher import AES
 from Crypto.Util.Padding import unpad
 from pyquery import PyQuery as pq
-sys.path.append('..')
+sys.path.append("..")
 try:
     from base.spider import Spider as BaseSpider
 except ImportError:
@@ -36,48 +40,49 @@ try:
     urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
 except Exception:
     pass
-LOG = logging.getLogger("publish_resolver")
+img_cache = {}
+LOG = logging.getLogger("91ds")
 if not LOG.handlers:
     _h = logging.StreamHandler()
     _h.setFormatter(logging.Formatter("[%(name)s] %(message)s"))
     LOG.addHandler(_h)
     LOG.setLevel(logging.INFO)
 
-img_cache = {}
 
 # ==================================================================
-# ① Config
+# ① 站点配置
 # ==================================================================
 class Config:
     SITE_NAME     = "91大赛8"
     SITE_KEYWORDS = ["91大赛", "51爆料", "91大赛8"]
-    PLAY_FROM     = "91大赛8"
     SITE_MARKERS  = (
         "post-title", "entry-title", "<article",
         'class="post', "realtime-card", "candid-video", "video-card",
         "Xc_home_article", "Xc_archive", "/archives/",
     )
-    HOST_CACHE_KEY = "sp91ds_host_v3"
-    PUB_CACHE_KEY  = "sp91ds_pub_v3"
+    PLAY_FROM = "91大赛8"
+    HOST_CACHE_KEY = "sp91ds_host_v4"
+    PUB_CACHE_KEY  = "sp91ds_pub_v4"
 
+    # ★★★ 关键：SEED_HOSTS 使用原始站域名（不要 cloudfront 等 CDN）★★★
     SEED_HOSTS = [
-        "https://df2q5wu0gtfve.cloudfront.net/",
+        "https://91dswz17.com/",
+        "https://91dswz16.com/",
+        "https://91dswz14.com/",
     ]
     PUBLISH_URLS = [
         "https://91dswz17.com/",
         "https://91dswz16.com/",
         "https://91dswz14.com/",
     ]
-    SECONDARY_PUBLISH_URLS = [
-        "https://91dswz14.com/",
-    ]
+    SECONDARY_PUBLISH_URLS = []
     FALLBACK_HOST = None
 
-    # ★ 新增：CDN 特征（探测命中后自动换原始站）
+    # ★★★ CDN 特征（探测命中即跳过：CDN Referer 会被视频 CDN 拦截）★★★
     CDN_MARKERS = (
-        'cloudfront', 'akamai', 'fastly', 'edgecast', 'azureedge',
-        '.cdn.', 'cdn.', 'alikunlun', 'ksyun', 'qiniudn', 'bdydns',
-        'wsdvs', 'wscdns', 'txcdn', 'myqcloud', 'kunlun',
+        'cloudfront.net', 'akamai', 'fastly', 'edgecast', 'azureedge.net',
+        'amazonaws', 'qiniucdn', 'qiniudn', 'bdydns',
+        'wscdns', 'wsdvs', 'myqcloud', 'txcdn', 'alikunlun', 'ksyun',
     )
 
     PUBLISH_TIMEOUT   = 12
@@ -113,7 +118,6 @@ class Config:
         'shopify', '51.la', 'cnzz.com', '51yes', 'navone.cloud',
     )
     EXTRA_BLACKLIST = ()
-
     VERIFY_SSL = False
     HEADERS = {
         "User-Agent": ("Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) "
@@ -125,6 +129,50 @@ class Config:
         "Connection": "keep-alive",
         "Cache-Control": "no-cache",
     }
+
+    # ---------- 静态分类兜底（91hl 风格，动态导航失败时使用）----------
+    STATIC_CLASSES = [
+        {'type_name': '今日热料',   'type_id': '/category/wpcz/'},
+        {'type_name': 'top热榜',    'type_id': '/category/toprb/'},
+        {'type_name': '明星黑料',   'type_id': '/category/whmx/'},
+        {'type_name': '每日大赛',   'type_id': '/category/mrdg/'},
+        {'type_name': '校园风情',   'type_id': '/category/xyfq/'},
+        {'type_name': '免费短剧',   'type_id': '/category/duanju/'},
+        {'type_name': '91原创',     'type_id': '/category/91yc/'},
+        {'type_name': '约炮分享',   'type_id': '/category/ypfx/'},
+        {'type_name': '吃瓜新闻',   'type_id': '/category/ckxw/'},
+        {'type_name': '深夜撸片',   'type_id': '/category/sylp/'},
+        {'type_name': '禁忌动漫',   'type_id': '/category/jjdm/'},
+        {'type_name': '经典三级',   'type_id': '/category/jdsj/'},
+    ]
+
+    # ---------- 二级导航平铺选择器 ----------
+    SEL_NAV_ROOT = "ul.navbar-nav.mr-auto"
+    SEL_NAV_ITEM = "li.nav-item"
+    SEL_NAV_LINK = "a.nav-link"
+    SEL_NAV_TOGGLE = "button.nav-link"
+    SEL_SUB_MENU_ITEM = "li.dropdown-item a"
+    NAV_VALID_PREFIXES = ("/category/",)
+    SEL_NAV = [
+        "ul.navbar-nav.mr-auto > li.nav-item > a.nav-link",
+        "ul.navbar-nav > li.nav-item > a.nav-link",
+        "ul.navbar-nav li a.nav-link",
+        "#navbarCollapse a.nav-link",
+        ".navbar-nav a.nav-link",
+        ".realtime-tabs a",
+        ".category-tabs a",
+        ".nav-menu li a",
+        ".menu li a",
+        "nav ul li a",
+        "header nav a",
+        "nav a",
+    ]
+    SEL_SUB_NAV = [
+        "ul.navbar-nav.mr-auto li.nav-item.dropdown > ul.dropdown-menu > li.dropdown-item > a",
+        "ul.dropdown-menu > li.dropdown-item > a",
+        ".dropdown-menu a",
+    ]
+
     @classmethod
     def match_keyword(cls, text):
         if not text:
@@ -140,37 +188,9 @@ class Config:
                 continue
         return False
 
-    SEL_NAV_ROOT = "ul.navbar-nav.mr-auto"
-    SEL_NAV_ITEM = "li.nav-item"
-    SEL_NAV_LINK = "a.nav-link"
-    SEL_NAV_TOGGLE = "button.nav-link"
-    SEL_SUB_MENU_ITEM = "li.dropdown-item a"
-    NAV_VALID_PREFIXES = ("/category/",)
-    SEL_NAV = [
-        "ul.navbar-nav.mr-auto > li.nav-item > a.nav-link",
-        "ul.navbar-nav > li.nav-item > a.nav-link",
-        "ul.navbar-nav li a.nav-link",
-        "#navbarCollapse a.nav-link",
-        ".navbar-nav a.nav-link",
-        ".realtime-tabs a",
-        ".category-tabs a",
-        ".category-list ul li",
-        ".nav-menu li",
-        ".menu li",
-        ".tabs a",
-        "nav ul li",
-        "header nav a",
-        "nav a",
-    ]
-    SEL_SUB_NAV = [
-        "ul.navbar-nav.mr-auto li.nav-item.dropdown > ul.dropdown-menu > li.dropdown-item > a",
-        "ul.dropdown-menu > li.dropdown-item > a",
-        ".dropdown-menu a",
-    ]
-    DEFAULT_CATEGORY = {"type_name": "首页", "type_id": "/"}
 
 # ==================================================================
-# ② PublishResolver（★ 关键：_probe_one 增加 CDN → 原始站转换）
+# ② PublishResolver（带 CDN 检测跳过）
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -184,6 +204,7 @@ class PublishResolver:
         r'(?:window\.|document\.|top\.)?location\.(?:replace|assign)\s*\(\s*["\']([^"\']+)["\']',
         re.I,
     )
+
     def __init__(self, cfg, fetcher, cache_get=None, cache_set=None, logger=None):
         self.cfg = cfg
         self.fetch = fetcher
@@ -195,6 +216,7 @@ class PublishResolver:
             o = self._origin(u)
             if o:
                 self._publish_origins.add(o)
+
     @staticmethod
     def _origin(url):
         try:
@@ -204,6 +226,7 @@ class PublishResolver:
         except Exception:
             pass
         return ""
+
     @staticmethod
     def _normalize_url(u, base_url=""):
         u = unquote(str(u or "")).strip().strip('"\' ')
@@ -215,9 +238,15 @@ class PublishResolver:
         if not u.startswith("http"):
             u = urljoin(base_url or "", u)
         return u
+
     def _is_publish_origin(self, url):
         o = self._origin(url)
         return bool(o and o in self._publish_origins)
+
+    def _is_cdn(self, url):
+        low = (url or "").lower()
+        return any(m in low for m in getattr(self.cfg, "CDN_MARKERS", ()))
+
     def _fetch(self, url, timeout=None, allow_redirects=True):
         try:
             return self.fetch(url, timeout=timeout, allow_redirects=allow_redirects)
@@ -230,6 +259,7 @@ class PublishResolver:
         except Exception as e:
             self.log.debug("fetch 异常 %s: %s", url, e)
             return None
+
     def _is_blocked(self, html):
         if not html:
             return False
@@ -241,6 +271,7 @@ class PublishResolver:
             '请开启 javascript', '请启用 javascript', '请稍候',
         )
         return any(m in low for m in markers)
+
     def _site_ok(self, html):
         if not html or len(html) < self.cfg.PROBE_MIN_HTML:
             return False
@@ -251,28 +282,13 @@ class PublishResolver:
         marker_hit = any((m.lower() in low) for m in self.cfg.SITE_MARKERS)
         has_article = (article_cnt >= self.cfg.PROBE_MIN_ARTICLE) or marker_hit
         return has_article or self.cfg.match_keyword(html)
+
     def _looks_like_publish(self, html):
         if not html:
             return False
         markers = ('发布页', '最新地址', '永久地址', '新地址',
                    '收藏本站', '请收藏', '防走失', '导航页')
         return any(m in html for m in markers)
-
-    # ★ 新增：从 HTML 提取原始站 origin
-    def _extract_canonical_origin(self, html):
-        if not html:
-            return ""
-        for pat in (
-            r'<link[^>]+rel=["\']canonical["\'][^>]*href=["\'](https?://[^/"\']+)',
-            r'<link[^>]+href=["\'](https?://[^/"\']+)["\'][^>]*rel=["\']canonical["\']',
-            r'<meta[^>]+property=["\']og:url["\'][^>]*content=["\'](https?://[^/"\']+)',
-            r'<meta[^>]+name=["\']canonical["\'][^>]*content=["\'](https?://[^/"\']+)',
-            r'<meta[^>]+property=["\']og:image["\'][^>]*content=["\'](https?://[^/"\']+)',
-        ):
-            m = re.search(pat, html, re.I)
-            if m:
-                return m.group(1).rstrip('/')
-        return ""
 
     def _extract_candidates(self, html, base_url=""):
         if not html:
@@ -287,10 +303,10 @@ class PublishResolver:
             hl = h.lower()
             if any(b in hl for b in self.cfg.DOMAIN_BLACKLIST):
                 return
-            if any(b in hl for b in getattr(self.cfg, "EXTRA_BLACKLIST", ())):
-                return
             if self._is_publish_origin(h):
                 return
+            if self._is_cdn(h):
+                return  # ★ 候选域名里也跳过 CDN
             if h in seen:
                 return
             seen.add(h)
@@ -301,32 +317,8 @@ class PublishResolver:
             _add(m.group(0))
         for m in re.finditer(r'["\'](https?://[^"\']+)["\']', html):
             _add(m.group(1))
-        for b64_match in re.finditer(r'["\']([A-Za-z0-9+/=]{80,})["\']', html):
-            try:
-                decoded = base64.b64decode(b64_match.group(1)).decode("utf-8", "ignore")
-                for m in re.finditer(r'(https?://[^\s"\']+)', decoded):
-                    _add(m.group(1))
-            except Exception:
-                continue
-        for m in re.finditer(
-            r'(?:新地址|新网址|永久地址|最新地址|最新域名|官方入口|请访问|访问地址|'
-            r'线路[一二三四五六七八九十\d]+)[：:\s]*'
-            r'((?:https?://)?[a-zA-Z0-9][a-zA-Z0-9.\-]{3,}\.[a-zA-Z]{2,10})',
-            html
-        ):
-            u = m.group(1)
-            if not u.startswith("http"):
-                u = "https://" + u
-            _add(u)
-        for m in re.finditer(
-            r'(?<![\w.\-])((?:[a-zA-Z0-9](?:[a-zA-Z0-9\-]{0,61}[a-zA-Z0-9])?\.)+[a-zA-Z]{2,10})(?![\w.\-])',
-            html
-        ):
-            d = m.group(1).lower().strip('.')
-            if d.split('.')[-1] not in self.cfg.VALID_TLDS:
-                continue
-            _add("https://" + d)
         return hosts[:30]
+
     def _extract_html_jump(self, html, base_url):
         if not html:
             return ""
@@ -337,6 +329,7 @@ class PublishResolver:
         if m:
             return self._normalize_url(m.group(1) or m.group(2), base_url)
         return ""
+
     def _resolve_publish_chain(self, start_url):
         cur = start_url.rstrip("/") + "/"
         visited = set()
@@ -371,10 +364,13 @@ class PublishResolver:
                 uniq.append(c)
         return uniq, last_publish
 
-    # ★ 关键：CDN → 原始站转换
     def _probe_one(self, host, timeout=None):
         base = self._origin(host) or host.rstrip("/")
         if not base:
+            return ""
+        # ★★★ 关键：CDN 域名直接跳过（避免 Referer 被视频 CDN 拦截）★★★
+        if self._is_cdn(base):
+            self.log.info("[CDN跳过] %s", base)
             return ""
         paths = self.cfg.PROBE_PATHS or ("/",)
         for path in paths:
@@ -390,19 +386,9 @@ class PublishResolver:
             final = self._origin(getattr(r, "url", None) or base) or base
             if self._is_publish_origin(final):
                 continue
-            # ★ 命中 CDN 特征 → 从 canonical/og:url 提取原始站并验证
-            if any(m in final.lower() for m in getattr(self.cfg, "CDN_MARKERS", ())):
-                can = self._extract_canonical_origin(r.text or "")
-                if can and can != final:
-                    r2 = self._fetch(can + "/", timeout or self.cfg.PROBE_TIMEOUT,
-                                     allow_redirects=True)
-                    if r2 is not None and r2.status_code == 200 and self._site_ok(r2.text):
-                        final2 = self._origin(getattr(r2, "url", None) or can) or can
-                        if final2 and not self._is_publish_origin(final2):
-                            self.log.info("[CDN→原站] %s → %s", final, final2)
-                            return final2
-                    else:
-                        self.log.info("[CDN→原站] canonical %s 验证失败，保留 CDN", can)
+            if self._is_cdn(final):
+                self.log.info("[CDN跳过-重定向] %s → %s", base, final)
+                continue
             return final
         return ""
 
@@ -434,6 +420,7 @@ class PublishResolver:
             except Exception:
                 pass
         return ""
+
     def _read_cache(self, key, field):
         if not self.cache_get:
             return ""
@@ -454,6 +441,7 @@ class PublishResolver:
             except Exception:
                 return ""
         return s
+
     def _write_cache(self, key, data):
         if not self.cache_set or not data:
             return
@@ -466,7 +454,8 @@ class PublishResolver:
 
     def resolve(self):
         cached_host = self._read_cache(self.cfg.HOST_CACHE_KEY, "host")
-        if cached_host and not self._is_publish_origin(cached_host):
+        if cached_host and not self._is_publish_origin(cached_host) \
+                and not self._is_cdn(cached_host):
             hit = self._probe_one(cached_host, self.cfg.FAST_TIMEOUT)
             if hit:
                 self.log.info("[HOST缓存] 有效: %s", hit)
@@ -480,7 +469,9 @@ class PublishResolver:
                             self.cfg.FAST_TIMEOUT, allow_redirects=True)
             if r is not None and r.status_code == 200:
                 final_url = (getattr(r, "url", None) or pub_cached).rstrip("/")
-                if not self._is_publish_origin(final_url) and self._site_ok(r.text):
+                if (not self._is_publish_origin(final_url)
+                        and not self._is_cdn(final_url)
+                        and self._site_ok(r.text)):
                     self.log.info("[PUB缓存] 直达内容站: %s", final_url)
                     self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": final_url})
                     return final_url
@@ -519,7 +510,8 @@ class PublishResolver:
                 self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                 return hit
 
-        if cached_host and not self._is_publish_origin(cached_host):
+        if cached_host and not self._is_publish_origin(cached_host) \
+                and not self._is_cdn(cached_host):
             self.log.warning("[回退] 过期 HOST 缓存: %s", cached_host)
             return cached_host
         if self.cfg.FALLBACK_HOST:
@@ -528,6 +520,7 @@ class PublishResolver:
             return fb
         self.log.error("[失败] 未解析到可用内容站")
         return ""
+
 
 # ==================================================================
 # ③ auto_install
@@ -538,6 +531,7 @@ def auto_install(SpiderCls, cfg=None):
         return
     SpiderCls._auto_install_done = True
     original_init = getattr(SpiderCls, "init", None)
+
     def _resolve_host(self):
         def _fetch(url, timeout=None, allow_redirects=True):
             try:
@@ -557,6 +551,7 @@ def auto_install(SpiderCls, cfg=None):
             cache_set=getattr(self, "setCache", None),
         )
         return resolver.resolve()
+
     def _inject(self, host):
         for attr in ("host", "baseUrl", "base_url", "url",
                      "siteUrl", "main_url", "domain", "api"):
@@ -580,8 +575,10 @@ def auto_install(SpiderCls, cfg=None):
                 self.proxies = {}
         except Exception:
             pass
+
     def _is_proxies_like(d):
         return isinstance(d, dict) and any(k in d for k in ("http", "https", "all"))
+
     def _build_extend(extend, host):
         if not host:
             return extend
@@ -605,6 +602,7 @@ def auto_install(SpiderCls, cfg=None):
         if not extend:
             return host
         return extend
+
     def _early_parse_proxies(self, extend):
         try:
             if isinstance(extend, dict) and _is_proxies_like(extend):
@@ -615,6 +613,7 @@ def auto_install(SpiderCls, cfg=None):
                     self.proxies = d
         except Exception:
             pass
+
     def patched_init(self, extend="", *args, **kwargs):
         _early_parse_proxies(self, extend)
         host = ""
@@ -659,11 +658,13 @@ def auto_install(SpiderCls, cfg=None):
                 pass
     SpiderCls.init = patched_init
 
+
 # ==================================================================
-# ④ Spider 主体
+# ④ Spider 主体（91hl 骨架 + 91ds 增强）
 # ==================================================================
 class Spider(BaseSpider):
     CONFIG = Config
+
     def __init__(self, *a, **kw):
         try:
             super().__init__(*a, **kw)
@@ -673,20 +674,32 @@ class Spider(BaseSpider):
         self.host = ""
         self.headers = dict(self.CONFIG.HEADERS)
         self._mem_cache = {}
-        self._canonical_origin = ""
+        self._detail_url = ""
 
     def init(self, extend=""):
+        # 91hl 风格：session + headers
         global img_cache
         img_cache.clear()
         self._mem_cache = {}
-        self.proxies = {}
-        self.headers = dict(self.CONFIG.HEADERS)
-        self._canonical_origin = ""
+        self._detail_url = ""
+        try:
+            self.proxies = json.loads(extend) if extend else {}
+            if not isinstance(self.proxies, dict):
+                self.proxies = {}
+        except Exception:
+            self.proxies = {}
+        self.session = requests.Session()
+        self.session.headers.update(self.headers)
+        if self.proxies:
+            self.session.proxies.update(self.proxies)
+        if self.host:
+            self.headers.update({'Origin': self.host, 'Referer': f"{self.host}/"})
+            self.session.headers.update(self.headers)
 
     def getName(self):
-        return "🍉%s|发布页秒跳自愈版" % self.CONFIG.SITE_NAME
+        return "🍉%s|发布页自愈版" % self.CONFIG.SITE_NAME
 
-    # ★ 改回扩展名判断（对齐 91hl.py）
+    # ★ 91hl 同款：扩展名判断
     def isVideoFormat(self, url):
         return any(e in (url or "") for e in (".m3u8", ".mp4", ".ts"))
 
@@ -707,11 +720,13 @@ class Spider(BaseSpider):
                 verify=False, **kw)
         except Exception:
             return None
+
     def getpq(self, data):
         try:
             return pq(data)
         except Exception:
             return pq(data.encode("utf-8"))
+
     def _abs(self, href):
         href = (href or "").strip()
         if not href:
@@ -724,84 +739,84 @@ class Spider(BaseSpider):
             return href
         return self.host + (href if href.startswith("/") else "/" + href)
 
+    # ---------- 首页（静态分类 + 二级导航平铺）----------
     def homeContent(self, filter=False):
         if not self.host:
-            return {"class": [], "list": []}
+            return {"class": [dict(c) for c in self.CONFIG.STATIC_CLASSES],
+                    "list": []}
         r = self._request(self.host)
         if r is None or r.status_code != 200:
-            return {"class": [], "list": []}
+            return {"class": [dict(c) for c in self.CONFIG.STATIC_CLASSES],
+                    "list": []}
         data = self.getpq(r.text)
-
-        def _parse_classes(html_doc):
-            classes, seen = [], set()
-            C = self.CONFIG
-            def _clean_name(name):
-                return " ".join(str(name or "").split())
-            def _add(href, name, parent=""):
-                href = (href or "").strip()
-                name = _clean_name(name)
-                if not href or not name or href == "#":
-                    return
-                low = href.lower()
-                if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
-                    return
-                if not low.startswith("/"):
-                    return
-                if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
-                    return
-                if not href.startswith("http"):
-                    href = "/" + href.lstrip("/")
-                if href in seen:
-                    return
-                seen.add(href)
-                show = name
-                if any(c["type_name"] == show for c in classes) and parent:
-                    show = "%s·%s" % (parent, name)
-                classes.append({"type_name": show, "type_id": href})
-            root = html_doc(C.SEL_NAV_ROOT).eq(0)
-            if root.length:
-                for li in root.children(C.SEL_NAV_ITEM).items():
-                    a = li.children(C.SEL_NAV_LINK).eq(0)
-                    btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
-                    menu = li("ul.dropdown-menu")
-                    if menu.length:
-                        parent_name = _clean_name(
-                            (a.text() or "").strip() or (btn.text() or "").strip()
-                            or (li("button.nav-link div").eq(0).text() or "").strip())
-                        for sub_a in menu(C.SEL_SUB_MENU_ITEM).items():
-                            _add(sub_a.attr("href"),
-                                 (sub_a.attr("title") or "").strip() or (sub_a.text() or "").strip(),
-                                 parent_name)
-                    else:
-                        _add(a.attr("href"),
-                             (a.attr("title") or "").strip() or (a.text() or "").strip())
-            if not classes:
-                for sel in C.SEL_NAV + C.SEL_SUB_NAV:
-                    try:
-                        for a in html_doc(sel).items():
-                            _add(a.attr("href"),
-                                 (a.attr("title") or "").strip() or (a.text() or "").strip())
-                    except Exception:
-                        continue
-                    if classes:
-                        break
-            uniq_list = []
-            seen_names = set()
-            for c in classes:
-                if c["type_id"] in seen_names:
-                    continue
-                seen_names.add(c["type_id"])
-                uniq_list.append(c)
-            home_item = [x for x in uniq_list if x["type_id"] == "/"]
-            other_items = [x for x in uniq_list if x["type_id"] != "/"]
-            final_classes = (home_item + other_items) if home_item else uniq_list
-            if not final_classes:
-                final_classes = [dict(C.DEFAULT_CATEGORY)]
-            return final_classes
-
-        classes = _parse_classes(data)
+        classes = self._parse_classes(data)
         lst = self.getlist(r.text)
         return {"class": classes, "list": lst}
+
+    def _parse_classes(self, html_doc):
+        """二级/三级导航平铺，子项命名为「父菜单·子菜单」"""
+        classes, seen = [], set()
+        C = self.CONFIG
+        def _clean_name(name):
+            return " ".join(str(name or "").split())
+        def _add(href, name, parent=""):
+            href = (href or "").strip()
+            name = _clean_name(name)
+            if not href or not name or href == "#":
+                return
+            low = href.lower()
+            if low.startswith(("javascript:", "mailto:", "tel:", "data:")):
+                return
+            if not low.startswith("/"):
+                return
+            if href.rstrip("/") != "" and not any(low.startswith(p) for p in C.NAV_VALID_PREFIXES):
+                return
+            if not href.startswith("http"):
+                href = "/" + href.lstrip("/")
+            if href in seen:
+                return
+            seen.add(href)
+            show = name
+            if any(c["type_name"] == show for c in classes) and parent:
+                show = "%s·%s" % (parent, name)
+            classes.append({"type_name": show, "type_id": href})
+
+        root = html_doc(C.SEL_NAV_ROOT).eq(0)
+        if root.length:
+            for li in root.children(C.SEL_NAV_ITEM).items():
+                a = li.children(C.SEL_NAV_LINK).eq(0)
+                btn = li.children(C.SEL_NAV_TOGGLE).eq(0)
+                menu = li("ul.dropdown-menu")
+                if menu.length:
+                    parent_name = _clean_name(
+                        (a.text() or "").strip() or (btn.text() or "").strip()
+                        or (li("button.nav-link div").eq(0).text() or "").strip())
+                    for sub_a in menu(C.SEL_SUB_MENU_ITEM).items():
+                        _add(sub_a.attr("href"),
+                             (sub_a.attr("title") or "").strip() or (sub_a.text() or "").strip(),
+                             parent_name)
+                else:
+                    _add(a.attr("href"),
+                         (a.attr("title") or "").strip() or (a.text() or "").strip())
+        if not classes:
+            for sel in C.SEL_NAV + C.SEL_SUB_NAV:
+                try:
+                    for a in html_doc(sel).items():
+                        _add(a.attr("href"),
+                             (a.attr("title") or "").strip() or (a.text() or "").strip())
+                except Exception:
+                    continue
+                if classes:
+                    break
+        uniq_list, seen_ids = [], set()
+        for c in classes:
+            if c["type_id"] in seen_ids:
+                continue
+            seen_ids.add(c["type_id"])
+            uniq_list.append(c)
+        if not uniq_list:
+            uniq_list = [dict(c) for c in C.STATIC_CLASSES]
+        return uniq_list
 
     def homeVideoContent(self):
         if not self.host:
@@ -813,11 +828,13 @@ class Spider(BaseSpider):
 
     def categoryContent(self, tid, pg=1, filter=False, extend=None):
         if not self.host:
-            return {'list': [], 'page': 1, 'pagecount': 1, 'limit': 90, 'total': 0}
+            return {'list': [], 'page': 1, 'pagecount': 1,
+                    'limit': 90, 'total': 0}
         try:
             if '@folder' in tid:
                 v = self.getfod(tid.replace('@folder', ''))
-                return {'list': v, 'page': 1, 'pagecount': 1, 'limit': 90, 'total': len(v)}
+                return {'list': v, 'page': 1, 'pagecount': 1,
+                        'limit': 90, 'total': len(v)}
             pg = int(pg) if pg else 1
             if tid.startswith('http'):
                 base_url = tid.rstrip('/')
@@ -827,19 +844,24 @@ class Spider(BaseSpider):
             url = f"{base_url}/" if pg == 1 else f"{base_url}/{pg}/"
             r = self._request(url)
             if r is None or r.status_code != 200:
-                return {'list': [], 'page': pg, 'pagecount': 9999, 'limit': 90, 'total': 0}
+                return {'list': [], 'page': pg, 'pagecount': 9999,
+                        'limit': 90, 'total': 0}
             videos = self.getlist(r.text, tid)
-            return {'list': videos, 'page': pg, 'pagecount': 9999, 'limit': 90, 'total': 999999}
+            return {'list': videos, 'page': pg, 'pagecount': 9999,
+                    'limit': 90, 'total': 999999}
         except Exception:
-            return {'list': [], 'page': 1, 'pagecount': 9999, 'limit': 90, 'total': 0}
+            return {'list': [], 'page': 1, 'pagecount': 9999,
+                    'limit': 90, 'total': 0}
 
-    # ---------- 详情（★ 增强视频 URL 提取）----------
+    # ---------- 详情（含 _detail_url 记录 + 多源提取）----------
     def detailContent(self, ids):
         try:
             if not self.host:
                 return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
                                   'vod_play_url': '获取失败'}]}
             url = ids[0] if ids[0].startswith('http') else self._abs(ids[0])
+            # ★ 记录详情页 URL 作为播放 Referer（网页播放时浏览器即以此作为 Referer）
+            self._detail_url = url
             r = self._request(url)
             if r is None or r.status_code != 200:
                 return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
@@ -847,20 +869,6 @@ class Spider(BaseSpider):
             html = r.text
             data = self.getpq(html)
             plist, used_names = [], set()
-
-            # ★ 提取详情页 canonical origin（播放 Referer 兜底）
-            try:
-                for pat in (
-                    r'<link[^>]+rel=["\']canonical["\'][^>]*href=["\'](https?://[^/"\']+)',
-                    r'<meta[^>]+property=["\']og:url["\'][^>]*content=["\'](https?://[^/"\']+)',
-                ):
-                    m = re.search(pat, html, re.I)
-                    if m:
-                        self._canonical_origin = m.group(1).rstrip('/')
-                        LOG.info("[canonical] %s", self._canonical_origin)
-                        break
-            except Exception:
-                pass
 
             title = ''
             pic = ''
@@ -874,7 +882,7 @@ class Spider(BaseSpider):
                     title = re.sub(r'<[^>]+>', '', m.group(1)).strip()
                     break
 
-            # ① 从 .dplayer data-config 提取
+            # ① dplayer data-config 提取
             if data('.dplayer'):
                 for c, k in enumerate(data('.dplayer').items(), start=1):
                     try:
@@ -886,9 +894,11 @@ class Spider(BaseSpider):
                         if not pic:
                             pic_raw = cfg_json.get('video', {}).get('pic', '')
                             if pic_raw:
-                                pic = self._proc_url(pic_raw)
+                                pic = self._proc_url(self._fix_video_url(pic_raw))
                         if not video_url:
                             continue
+                        # ★ 补全相对路径为绝对 URL
+                        video_url = self._fix_video_url(video_url)
                         ep_name = ''
                         parent = k.parents().eq(0)
                         for _ in range(4):
@@ -909,7 +919,7 @@ class Spider(BaseSpider):
                     except Exception:
                         continue
 
-            # ② 从页面 script 正则兜底提取 m3u8/mp4
+            # ② script 正则兜底
             if not plist:
                 try:
                     for i, m in enumerate(re.finditer(
@@ -926,7 +936,7 @@ class Spider(BaseSpider):
                 except Exception:
                     pass
 
-            # ③ 从正文 a 标签兜底（过滤页面 URL）
+            # ③ 正文 a 标签兜底
             if not plist:
                 content_area = data('.post-content, article')
                 kws = ('点击观看', '观看', '播放', '视频', '第一弹', '第二弹',
@@ -937,10 +947,7 @@ class Spider(BaseSpider):
                     link_href = link.attr('href')
                     if not link_href or not any(kw in link_text for kw in kws):
                         continue
-                    # ★ 跳过站内页面 URL（避免播放页面链接）
                     if re.search(r'/(?:archives|category|tag|page|search)/', link_href):
-                        continue
-                    if link_href.startswith('/') and '.' not in link_href.rsplit('/', 1)[-1]:
                         continue
                     ep_name = (link_text.replace('点击观看：', '')
                                         .replace('点击观看', '').strip()) or f"视频{i}"
@@ -950,18 +957,19 @@ class Spider(BaseSpider):
                                      else f"{self.host}/{link_href}")
                     plist.append(f"{ep_name}${link_href}")
 
+            # 海报兜底
             if not pic:
                 pic_m = re.search(r'<meta[^>]*property="og:image"[^>]*content="([^"]*)"', html)
                 if pic_m:
-                    pic = self._proc_url(pic_m.group(1))
+                    pic = self._proc_url(self._fix_video_url(pic_m.group(1)))
             if not pic:
                 xk = re.search(r'data-xkrkllgl="([^"]+)"', html)
                 if xk:
-                    pic = self._proc_url(xk.group(1))
+                    pic = self._proc_url(self._fix_video_url(xk.group(1)))
             if not pic:
                 img_m = re.search(r'<img[^>]+src="([^"]+)"', html)
                 if img_m:
-                    pic = self._proc_url(img_m.group(1))
+                    pic = self._proc_url(self._fix_video_url(img_m.group(1)))
 
             play_url = '#'.join(plist) if plist else f"未找到视频源${url}"
 
@@ -990,6 +998,7 @@ class Spider(BaseSpider):
                 vod_content = '获取标签失败'
             if not vod_content:
                 vod_content = data('h1').text() or self.CONFIG.PLAY_FROM
+
             return {'list': [{
                 'vod_play_from': self.CONFIG.PLAY_FROM,
                 'vod_play_url':  play_url,
@@ -1001,6 +1010,20 @@ class Spider(BaseSpider):
             return {'list': [{'vod_play_from': self.CONFIG.PLAY_FROM,
                               'vod_play_url': '获取失败'}]}
 
+    def _fix_video_url(self, u):
+        """补全视频/图片 URL 为绝对地址"""
+        u = (u or "").strip()
+        if not u:
+            return ""
+        if u.startswith("http"):
+            return u
+        if u.startswith("//"):
+            return "https:" + u
+        if u.startswith("/"):
+            return (self.host or "") + u
+        return urljoin((self.host or "") + "/", u)
+
+    # ---------- 搜索 ----------
     def searchContent(self, key, quick=False, pg=1, *a, **kw):
         return self.searchContentPage(key, quick, pg)
 
@@ -1019,83 +1042,74 @@ class Spider(BaseSpider):
         except Exception:
             return {'list': [], 'page': 1, 'pagecount': 9999}
 
-    # ============ ★ 修复播放：对照 91hl.py ============
+    # =================================================================
+    # ★★★ 播放：完全按 91hl.py ★★★
+    # =================================================================
     def playerContent(self, flag, id, vipFlags=None, *a, **kw):
         """
-        与 91hl.py 对齐：
-        - isVideoFormat 扩展名判断 → m3u8/mp4/ts 走 parse=0，其它走 parse=1
-        - header 用 dict（不再 JSON 序列化）
-        - Referer/Origin 优先级：_canonical_origin > self.host（已在探测阶段转为原始站）
-        - 有 proxies 时 m3u8 走本地代理（91hl.py 同款），无 proxies 时直连
+        与 91hl.py 完全一致：
+        - parse = 0 if isVideoFormat(id) else 1
+        - url = proxy(id) if '.m3u8' in id else id
+        - header = dict（不是 JSON 字符串）
+        - Referer = 详情页 URL 优先（网页播放时浏览器即以此为 Referer），
+          退回 self.host + '/'
+        - Origin = self.host（原始站域名，不是 CDN）
         """
-        if not id:
-            return {'parse': 0, 'url': '', 'header': self.headers}
-
-        video_url = str(id).strip()
-        if not video_url.startswith('http'):
-            try:
-                video_url = self._abs(video_url)
-            except Exception:
-                pass
+        play_url = str(id or '').strip()
+        if not play_url:
+            return {'parse': 0, 'url': '', 'header': dict(self.headers or {})}
+        if not play_url.startswith('http'):
+            play_url = self._fix_video_url(play_url)
 
         # 计算 Referer/Origin
-        try:
-            ref_origin = (getattr(self, '_canonical_origin', '') or
-                          (self.host or '')).rstrip('/')
-        except Exception:
-            ref_origin = ''
+        ref = (getattr(self, '_detail_url', '') or
+               ((self.host or '') + '/'))
+        origin = self.host or ''
 
         headers = dict(self.headers or {})
-        if ref_origin:
-            headers['Referer'] = ref_origin + '/'
-            headers['Origin'] = ref_origin
+        if ref:
+            headers['Referer'] = ref
+        if origin:
+            headers['Origin'] = origin
 
-        parse = 0 if self.isVideoFormat(video_url) else 1
-        url = video_url
+        parse = 0 if self.isVideoFormat(play_url) else 1
+        url = self.proxy(play_url) if '.m3u8' in play_url else play_url
 
-        # 有代理配置时，m3u8 走本地代理（91hl.py 同款）
-        if '.m3u8' in video_url:
-            has_proxies = bool(getattr(self, 'proxies', None))
-            if has_proxies:
-                try:
-                    url = self.proxy(video_url, 'm3u8')
-                except Exception:
-                    url = video_url
+        LOG.info("[播放] parse=%d referer=%s url=%s", parse, ref, url)
         return {'parse': parse, 'url': url, 'header': headers}
 
-    # ============ ★ 恢复 proxy / m3Proxy / tsProxy / localProxy（91hl.py 同款）============
-    def proxy(self, data, kind='m3u8'):
-        if not data:
-            return data
-        has_proxies = bool(getattr(self, 'proxies', None))
-        if has_proxies:
+    # ============ ★ 91hl 同款代理链 ============
+    def proxy(self, data, type='m3u8'):
+        if data and self.proxies:
             try:
                 base = self.getProxyUrl() or ''
             except Exception:
                 base = ''
             if base:
                 sep = '&' if '?' in base else '?'
-                return f"{base}{sep}url={self.e64(data)}&type={kind}"
+                return f"{base}{sep}url={self.e64(data)}&type={type}"
         return data
 
     def localProxy(self, param):
         try:
-            t = param.get('type')
+            type_ = param.get('type')
             url = param.get('url')
-            if t == 'cache':
+            if type_ == 'cache':
                 key = param.get('key')
                 if content := img_cache.get(key):
                     return [200, 'image/jpeg', content]
                 return [404, 'text/plain', b'Expired']
-            if t == 'img':
-                real = url if str(url).startswith('http') else self.d64(url)
-                res = self._request(real, timeout=10)
+            elif type_ == 'img':
+                real_url = self.d64(url) if not url.startswith('http') else url
+                res = self._request(real_url, timeout=10)
                 if res is None:
                     return [404, 'text/plain', b'']
-                return [200, 'image/jpeg', self.aesimg(res.content)]
-            if t == 'm3u8':
+                content = self.aesimg(res.content)
+                return [200, 'image/jpeg', content]
+            elif type_ == 'm3u8':
                 return self.m3Proxy(url)
-            return self.tsProxy(url)
+            else:
+                return self.tsProxy(url)
         except Exception:
             return [404, 'text/plain', b'']
 
@@ -1121,7 +1135,6 @@ class Spider(BaseSpider):
         return ([200, 'video/mp2t', res.content]
                 if res is not None else [404, 'text/plain', b''])
 
-    # ---------- 编解码（91hl.py 同款标准 base64） ----------
     def e64(self, text):
         return b64encode(str(text).encode()).decode()
 
@@ -1129,7 +1142,6 @@ class Spider(BaseSpider):
         try:
             return b64decode(str(text).encode()).decode()
         except Exception:
-            # 兼容 urlsafe 无 padding
             s = str(text or '')
             pad = '=' * ((4 - len(s) % 4) % 4)
             try:
@@ -1157,10 +1169,37 @@ class Spider(BaseSpider):
                 pass
         return data
 
-    # ---------- 列表解析 ----------
+    # ---------- 列表解析（兼容 pq 对象 + html 字符串）----------
     def getlist(self, data, tid=''):
         videos = []
         is_folder = '/mrdg' in (tid or '')
+
+        # ★ 91hl 风格：pq 对象
+        if hasattr(data, 'items') and not isinstance(data, str):
+            try:
+                for k in data.items():
+                    card_html = k.outer_html() if hasattr(k, 'outer_html') else str(k)
+                    a = k if k.is_('a') else k('a').eq(0)
+                    href = a.attr('href')
+                    title = (k('h2').text() or k('.post-card-title').text()
+                             or k('.post-title').text())
+                    if not title and k.is_('a'):
+                        title = k.text()
+                    if href and title:
+                        img = self.getimg(k('script').text(), k, card_html)
+                        videos.append({
+                            'vod_id': f"{href}{'@folder' if is_folder else ''}",
+                            'vod_name': title.strip(),
+                            'vod_pic': img,
+                            'vod_remarks': (k('.post-card-info>span').eq(1).text() or '').strip('•'),
+                            'vod_tag': 'folder' if is_folder else '',
+                            'style': {"type": "rect", "ratio": 1.33},
+                        })
+            except Exception as e:
+                print(f"getlist(pq) 出错: {e}")
+            return videos
+
+        # 91ds 风格：html 字符串 + 正则
         if isinstance(data, str):
             html = data
         elif hasattr(data, 'outer_html'):
@@ -1250,7 +1289,7 @@ class Spider(BaseSpider):
                     "style": {"type": "rect", "ratio": 1.33},
                 })
         except Exception as e:
-            print(f"getlist 解析出错: {e}")
+            print(f"getlist(html) 出错: {e}")
         return videos
 
     def _extract_list_image(self, block):
@@ -1258,19 +1297,19 @@ class Spider(BaseSpider):
             return ''
         xk = re.search(r'data-xkrkllgl="([^"]+)"', block)
         if xk and xk.group(1).strip():
-            return self._proc_url(xk.group(1).strip())
+            return self._proc_url(self._fix_video_url(xk.group(1).strip()))
         for attr in ('data-src', 'data-original', 'data-lazy', 'data-img', 'data-url'):
             m = re.search(rf'{attr}="([^"]+)"', block)
             if m:
                 val = m.group(1).strip()
                 if val and 'zw.png' not in val and 'lazyload' not in val:
-                    return self._proc_url(val)
+                    return self._proc_url(self._fix_video_url(val))
         src = re.search(r'<img[^>]*src="([^"]+)"', block)
         if src:
             val = src.group(1).strip()
             if (val and 'zw.png' not in val and 'lazyload' not in val
                     and not val.startswith('data:')):
-                return self._proc_url(val)
+                return self._proc_url(self._fix_video_url(val))
         return ''
 
     def getfod(self, id):
@@ -1295,7 +1334,7 @@ class Spider(BaseSpider):
 
     def getimg(self, text, elem=None, html_content=None):
         if m := re.search(r"loadBannerDirect\('([^']+)'", text or ''):
-            return self._proc_url(m.group(1))
+            return self._proc_url(self._fix_video_url(m.group(1)))
         if html_content is None and elem is not None:
             html_content = (elem.outer_html()
                             if hasattr(elem, 'outer_html') else str(elem))
@@ -1330,7 +1369,10 @@ class Spider(BaseSpider):
                     raw = self.aesimg(raw)
                 key = hashlib.md5(raw).hexdigest()
                 img_cache[key] = raw
-                proxy_base = self.getProxyUrl() or ''
+                try:
+                    proxy_base = self.getProxyUrl() or ''
+                except Exception:
+                    proxy_base = ''
                 if not proxy_base:
                     return url
                 sep = '&' if '?' in proxy_base else '?'
@@ -1349,11 +1391,13 @@ class Spider(BaseSpider):
         sep = '&' if '?' in proxy_base else '?'
         return f"{proxy_base}{sep}url={self.e64(url)}&type=img"
 
-# ============ 必须执行补丁，包装 init ============
+
+# ============ auto_install 挂载 ============
 auto_install(Spider, Config)
 
+
 # ==================================================================
-# ⑤ 播放列表增强扩展（多集展示，保留原逻辑）
+# ⑤ 播放页关联推荐扩展（保留自 91ds，与新版 playerContent 兼容）
 # ==================================================================
 def _install_playlist_extension(_C):
     if getattr(_C, "_pl_patched", False):
