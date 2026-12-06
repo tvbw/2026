@@ -70,8 +70,8 @@ class Config:
     ]
     # PUBLISH_URLS：二级【真正发布页/导航页，页面提取线路候选域名】
     PUBLISH_URLS = [
-        "shturl.cc/yjshNwiWIdH",
-        "shturl.cc/AsHbMpEEdo7",
+        "https://91dswz17.com/",
+        "https://91dswz16.com/",
         "https://91dswz14.com/",
     ]
     # SECONDARY_PUBLISH_URLS：一级【跳转域名，有效期最长，只会跳转至二级发布页】
