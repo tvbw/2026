@@ -52,16 +52,16 @@ class Config:
     PUB_CACHE_KEY        = "cg91_pub_v6"
     # 三级直达主页域名（原始）
     SEED_HOSTS = [
-        "shturl.cc/iD8rTLxP2pazazyi2u8eqHTUnE6A",
+        "https://d1rekbxpsbjh1x.cloudfront.net/",
     ]
     # 二级导航发布页域名（原始）
     PUBLISH_URLS = [
-        "shturl.cc/F69u6sldWM",
+        "https://zlysnqpv.cc/",
     ]
     # 一级跳转域名（原始）
     SECONDARY_PUBLISH_URLS = [
-        "shturl.cc/G10VAiYzoB",
-        "shturl.cc/caHzXYrzkN",
+        "https://91cgb29.com/",
+        "https://91cgb28.com/",
     ]
     FALLBACK_HOST = None
     PUBLISH_TIMEOUT   = 12
