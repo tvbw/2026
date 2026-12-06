@@ -1,6 +1,6 @@
 # -*- coding: utf-8 -*-
 """
-91大赛 · 发布页自愈版 v3
+91大赛 · d发布页自愈版 v3
 保留ds1全部三级域名探测、pyquery、getfod文件夹、m3u8代理、detail原有逻辑
 移植91ds原版 _parse_list_html / _extract_list_image 列表&海报解析做降级兜底，解决分类页面空白无海报
 """
