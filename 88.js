@@ -25,7 +25,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
-
       "key": "香蕉1区",
       "name": "5❤️香蕉1区【🔞】",
       "type": 3,
@@ -107,7 +106,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
@@ -162,7 +160,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/MissavVip.py"
     },
     {
-
       "key": "csp_XYQHiker_javffm",
       "name": "4❤️JAVFFM【🔞】",
       "type": 3,
@@ -176,17 +173,22 @@
         "type": "rect",
         "ratio": 1.6
       }
+    },{
+       "name": "小鸡资源",
+      "url": "https://cfkua.wokaotianshi.eu.org/https://api.xjzyapi.com/api/provide/vod/at/xml",
+      "rule": "",
+      "type": "json"
     },
     {
       "key": "精品资源",
       "name": "🔞精品资源",
       "type": 1,
-      "api": "https://jp98.vip/api.php/provide/vod/mm3u8/",
+      "api": "https://jp98.vip/api.php/provide/vod/?ac=list",
       "searchable": 1,
       "quickSearch": 1
     },
     {
-     "key": "番茄资源",
+      "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
       "api": "http://fhapi9.com/api.php/provide/vod/mm3u8/",
@@ -218,7 +220,6 @@
       "quickSearch": 1
     },
     {
-
       "key": "🍁麻豆视频",
       "name": "🍁麻豆视频",
       "type": 3,
@@ -297,7 +298,6 @@
       "quickSearch": 1
     },
     {
-
       "key": "jkun资源",
       "name": "🔞jkun资源",
       "type": 1,
@@ -325,7 +325,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
     },
     {
-
       "key": "csp_xbpq_s直播【🔞】",
       "name": "❤️StripChat直播1【🔞】",
       "type": 3,
@@ -379,6 +378,7 @@
       "key": "py_4K_fullhd-fullhd3",
       "name": "❤️FHD老僧世界【🔞】",
       "type": 3,
+      "playUrl": "json:http://127.0.0.1:10079/parse/?thread=0&proxy=&url=",
       "playerType": 2,
       "style": {
         "type": "rect",
@@ -391,7 +391,6 @@
       "changeable": 1
     },
     {
-
       "key": "91大赛",
       "name": "❤️91大赛｜🔞",
       "type": 3,
@@ -498,7 +497,8 @@
       "quickSearch": 1,
       "filterable": 1
     },
-    {      "key": "香蕉4区",
+    {
+      "key": "香蕉4区",
       "name": "🔞️香蕉4区【🔞】",
       "type": 3,
       "playerType": 2,
@@ -562,8 +562,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"   
- },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav666.py"
+    },
     {
       "key": "supjav18",
       "name": "5❤️supjav18【🔞】",
@@ -763,7 +763,6 @@
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/绯色天际.py"
     },
     {
-
       "key": "py_missav免翻全分类版",
       "name": "5❤️missav免翻【🔞】",
       "type": 3,
@@ -793,7 +792,6 @@
       "changeable": 1
     },
     {
-
       "key": "🍁采花大盗",
       "name": "🍁采花大盗",
       "type": 3,
@@ -816,7 +814,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/爆色.py"
     },
     {
-
       "key": "ss直播3",
       "name": "❤️国货【🔞直播】-3",
       "type": 3,
@@ -965,7 +962,6 @@
       "api": "http://pglblb.test.upcdn.net/2026py/18av.py"
     },
     {
-
       "key": "sweetpornos+详情页翻译",
       "name": "❤️sweetpornos【🔞】",
       "type": 3,
@@ -986,7 +982,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"  
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav555.py"
     },
     {
       "key": "py_4K_93合1",
@@ -1104,7 +1100,6 @@
       "api": "https://json.xingba222.com/api.php/provide/vod/"
     },
     {
-
       "key": "lbzy",
       "name": "🔞乐播资源",
       "type": 1,
@@ -1305,7 +1300,6 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/快感研究所.py"
     },
     {
-
       "key": "夜色.py",
       "name": "4❤️夜色【🔞】",
       "type": 3,
