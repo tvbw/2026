@@ -174,20 +174,6 @@
         "ratio": 1.6
       }
     },{
-       "name": "小鸡资源",
-      "url": "https://cfkua.wokaotianshi.eu.org/https://api.xjzyapi.com/api/provide/vod/at/xml",
-      "rule": "",
-      "type": "json"
-    },
-    {
-      "key": "精品资源",
-      "name": "🔞精品资源",
-      "type": 1,
-      "api": "https://jp98.vip/api.php/provide/vod/?ac=list",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
