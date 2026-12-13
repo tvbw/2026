@@ -529,6 +529,18 @@
       "filterable": 1
     },
     {
+      "key": "18av",
+      "name": "5❤️18av【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av1.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av1.py"
+    },
+    {
       "key": "fulleroticmovies",
       "name": "经典世界sex电影｜🔞",
       "type": 3,
@@ -936,18 +948,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/草榴社区.py"
     },
     {
-      "key": "18av",
-      "name": "5❤️18av【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.33
-      },
-      "ext": "http://pglblb.test.upcdn.net/2026py/18av.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/18av.py"
-    },
-    {
+
       "key": "sweetpornos+详情页翻译",
       "name": "❤️sweetpornos【🔞】",
       "type": 3,
