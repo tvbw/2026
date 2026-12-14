@@ -174,6 +174,55 @@
         "ratio": 1.6
       }
     },{
+      "key": "连播18AV",
+      "name": "❤️连播18AV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
+    },
+    {
+      "key": "py_4K_fullhd-fullhd3",
+      "name": "❤️FHD老僧世界【🔞】",
+      "type": 3,
+      "playUrl": "json:http://127.0.0.1:10079/parse/?thread=0&proxy=&url=",
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/fullhd3.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/fullhd3.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "changeable": 1
+    },
+    {
+      "key": "fulleroticmovies",
+      "name": "经典世界sex电影｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/fulleroticmovies.py"
+    },
+    {
+      "key": "VF四级老片",
+      "name": "经典四级老片｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/VF四级老片🔞.py"
+    },
+    {
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
@@ -350,33 +399,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ss聚合1.py"
     },
     {
-      "key": "连播18AV",
-      "name": "❤️连播18AV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av.py"
-    },
-    {
-      "key": "py_4K_fullhd-fullhd3",
-      "name": "❤️FHD老僧世界【🔞】",
-      "type": 3,
-      "playUrl": "json:http://127.0.0.1:10079/parse/?thread=0&proxy=&url=",
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.33
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/fullhd3.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/fullhd3.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "changeable": 1
-    },
-    {
       "key": "91大赛",
       "name": "❤️91大赛｜🔞",
       "type": 3,
@@ -541,17 +563,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av1.py"
     },
     {
-      "key": "fulleroticmovies",
-      "name": "经典世界sex电影｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/fulleroticmovies.py"
-    },
-    {
+
       "key": "missav666",
       "name": "5❤️missav666【🔞】",
       "type": 3,
@@ -1210,7 +1222,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/xbpq/mylust.json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jie20091116/yinshiyuan/1b2f5e7359ea7bc72e698cd58d1a2ae8c5c877fc/tv/xbpq/mylust.json#L4",
       "style": {
         "type": "rect",
         "ratio": 1.65
@@ -1225,7 +1237,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/XYQHiker/xHamster.json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/DodgeZhang/tvbox/34f5ffd5d17265785ee8f0d7f362ae94c4f0c11a/webhome/Python/%E5%BD%B1%E8%A7%86/18/[%E7%91%9F]xhamster.py#L4",
       "style": {
         "type": "rect",
         "ratio": 1.6
@@ -1240,7 +1252,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/原创乱伦.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/mykuso/TV/31605527af69255c133d2f401207fbcf1a863391/PY2/%E5%8E%9F%E5%88%9B%E4%B9%B1%E4%BC%A6.py#L4"
     },
     {
       "key": "暗夜蜜桃",
@@ -1262,7 +1274,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/xx9已过验证.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lyqnihao/notice/5a607acccfa64073ad24634bce6ecca75a06b9fb/350py/xx9%E5%B7%B2%E8%BF%87%E9%AA%8C%E8%AF%81.py#L4"
     },
     {
       "key": "小穴生",
@@ -1273,7 +1285,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/小穴生.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/wliqi495-create/jaychou123/6609bc7f53377380c5d5e0ca005fa6bc47335ac6/yingshi/py9/%E5%B0%8F%E7%A9%B4%E7%94%9F.py#L4"
     },
     {
       "key": "快感研究所",
@@ -1284,7 +1296,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/快感研究所.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zc1230/tvbox-py/45ba46b66d5d982139e682285692a729917e1782/sources/18%2B/[%E7%BB%BC%E5%90%88%E6%88%90%E4%BA%BA]%E5%BF%AB%E6%84%9F%E7%A0%94%E7%A9%B6%E6%89%80.py#L4"
     },
     {
       "key": "夜色.py",
@@ -1346,26 +1358,10 @@
       "changeable": 1
     },
     {
-      "key": "神秘影院1",
-      "name": "4❤️神秘影院【🔞】",
-      "type": 3,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/神秘影院.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/神秘影院.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0,
-      "changeable": 0,
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
-    },
-    {
       "key": "hubff-py",
       "name": "3❤️hubff【🔞】",
       "type": 3,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/hubff.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/hubff.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/Aurecod/Film-TV/3d773bfcc9b5a5cdcf2900ff15c6b0c655e200f3/File/py/Abalone/[Aure][%E5%BD%B1%C2%B9%E2%81%B8]Hubff.py#L4",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
@@ -1384,7 +1380,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/xbpq/小黄书xbpq.json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/sdxinm/yinshiyuan/1d69aaa7860345291b45a0ceb46e967c8cdaf3a4/tv/xbpq/%E5%B0%8F%E9%BB%84%E4%B9%A6xbpq.json#L4",
       "style": {
         "type": "rect",
         "ratio": 1.65
@@ -1394,8 +1390,7 @@
       "key": "怦然心动.py",
       "name": "3❤️怦然心动【🔞广】",
       "type": 3,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/怦然心动.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/怦然心动.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/dolphin18/ext/%E6%80%A6%E7%84%B6%E5%BF%83%E5%8A%A8.py#L4",
       "searchable": 1,
       "quickSearch": 1,
       "style": {
@@ -1424,7 +1419,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/xbpq/麻豆av.json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TVBOX/3933ecb5eeb62ca1f0bd108f3e8581660ddd730a/APP/sub/MeowXB/18/%E9%BA%BB%E8%B1%86AV.json#L4",
       "style": {
         "type": "rect",
         "ratio": 1.65
@@ -1439,8 +1434,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "http://pglblb.test.upcdn.net/2026py/10hd/人妖影视-TVBox爬虫.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/人妖影视-TVBox爬虫.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lihao880/asdzxc/06c0be5b435023c4483a322bf0f1f7cf5fb7143b/py/%E4%BA%BA%E5%A6%96%E5%BD%B1%E8%A7%86.py#L50"
     },
     {
       "key": "[成人]骚女汇🔞",
@@ -1462,7 +1456,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/xbpq/🔞才是源动力_极乐禁区(修复二级翻页bug).json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/woshishiq1/hipy-drpy2/b7b58cd979de6cdbae277a2259d29d9b65287a8c/bd/ss/json/%E6%9E%81%E4%B9%90%E7%A6%81%E5%8C%BA%E6%90%9C%E7%B4%A2.json#L4",
       "style": {
         "type": "rect",
         "ratio": 1.65
@@ -1477,7 +1471,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/xbpq/蝴蝶情.json",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jie20091116/yinshiyuan/1b2f5e7359ea7bc72e698cd58d1a2ae8c5c877fc/tv/xbpq/%E8%9D%B4%E8%9D%B6%E6%83%85.json#L2",
       "style": {
         "type": "rect",
         "ratio": 1.65
@@ -1497,22 +1491,7 @@
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/XYQHiker/云老婆.json"
-    },
-    {
-      "key": "csp_XYQHiker_鲨鱼av",
-      "name": "3❤️鲨鱼av【🔞】",
-      "type": 3,
-      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
-      "api": "csp_XYQHiker",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/XYQHiker/鲨鱼av.json",
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/bobyang3/tvbox/9e0c26a371ceeae73aabc18317eed0029c5a1edc/json/archived/%E4%BA%91%E8%80%81%E5%A9%86.json#L4"
     },
     {
       "key": "桃花视频",
@@ -1537,8 +1516,8 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/淫花宫TVBox标准爬虫_已修复.py"
     },
     {
-      "key": "麻豆影院",
-      "name": "3🍓麻豆影院｜🔞",
+      "key": "麻豆影院3",
+      "name": "3🍓麻豆影院3｜🔞",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -1546,33 +1525,6 @@
         "ratio": 1.66
       },
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/麻豆影院.py"
-    },
-    {
-      "key": "影视大全",
-      "name": "5❤️影视大全【良】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "http://pglblb.test.upcdn.net/2026py/sszb.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/sszb.py"
-    },
-    {
-      "key": "黄果短剧",
-      "name": "【5星】黄果短剧",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "http://pglblb.test.upcdn.net/2026py/%E9%BB%84%E6%9E%9C%E7%9F%AD%E5%89%A7.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/%E9%BB%84%E6%9E%9C%E7%9F%AD%E5%89%A7.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "changeable": 1
     },
     {
       "key": "香蕉视频20251215",
@@ -1620,8 +1572,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/魑魅魍魉🔞.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/魑魅魍魉🔞.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/baikaishui2011/py-/9e7dff1373eb1d82196373c3020e65e26e6a2d82/py/%E9%AD%91%E9%AD%85%E9%AD%8D%E9%AD%89.py#L4",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/baikaishui2011/py-/9e7dff1373eb1d82196373c3020e65e26e6a2d82/py/%E9%AD%91%E9%AD%85%E9%AD%8D%E9%AD%89.py#L4"
     },
     {
       "key": "蜜桃源",
@@ -1658,17 +1610,6 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/xx9已过验证.py"
     },
     {
-      "key": "乱伦淫窝.py",
-      "name": "❤️乱伦淫窝.py",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/乱伦淫窝.py"
-    },
-    {
       "key": "蘑菇视频.py",
       "name": "❤️蘑菇视频.py",
       "type": 3,
@@ -1688,8 +1629,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "http://pglblb.test.upcdn.net/2026py/%E7%A5%9E%E7%A7%98%E7%94%B5%E5%BD%B1.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/%E7%A5%9E%E7%A7%98%E7%94%B5%E5%BD%B1.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/e00601c15b3fa5eff4a12915d3fa637f81cd0f33/smdy.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/e00601c15b3fa5eff4a12915d3fa637f81cd0f33/smdy.py"
     },
     {
       "key": "黑料718",
@@ -1700,7 +1641,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/refs/heads/main/黑料718.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/sdxinm/yinshiyuan/1d69aaa7860345291b45a0ceb46e967c8cdaf3a4/tv/py/hl718.py#L4"
     },
     {
       "key": "🔞PY-X红颜-eec81d24",
@@ -1747,29 +1688,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-[瑟]怦然心动-39efc998.py"
     },
     {
-      "key": "VF四级老片",
-      "name": "VF四级老片｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/VF四级老片🔞.py"
-    },
-    {
-      "key": "fulleroticmovies",
-      "name": "fulleroticmovies怀旧经典｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/fulleroticmovies🔞.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/fulleroticmovies🔞.py"
-    },
-    {
       "key": "777午夜影院",
       "name": "777午夜影院｜🔞",
       "type": 3,
@@ -1790,8 +1708,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/91热爆🔞.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/91热爆🔞.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/atv2025/5a03732659f1483ed4f1bf670c65e692c0b75624/YJL/py/91%E7%83%AD%E7%88%86.py#L18",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/atv2025/5a03732659f1483ed4f1bf670c65e692c0b75624/YJL/py/91%E7%83%AD%E7%88%86.py#L18"
     },
     {
       "key": "小心御欲",
@@ -1802,8 +1720,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/小心御欲🔞.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/小心御欲🔞.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/4752be9e385ccb6b729077768f374d4b4dc2fe40/xxyy5.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/4752be9e385ccb6b729077768f374d4b4dc2fe40/xxyy5.py"
     },
     {
       "key": "xmvm",
@@ -1814,19 +1732,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/熊猫视频.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/熊猫视频.py"
-    },
-    {
-      "key": "🔞蝴蝶影视·95da",
-      "name": "🔞蝴蝶影视·95da",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/202610-test/蝴蝶影视·95da.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/atv2025/main/YJL/py/%E7%86%8A%E7%8C%AB%E8%A7%86%E9%A2%91.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/atv2025/main/YJL/py/%E7%86%8A%E7%8C%AB%E8%A7%86%E9%A2%91.py"
     },
     {
       "key": "x视频.py",
@@ -1837,8 +1744,8 @@
         "type": "rect",
         "ratio": 1.6
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/truvaze.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/18-/main/tv/py/truvaze.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py8/truvaze.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py8/truvaze.py"
     },
     {
       "key": "女神学神",
@@ -1864,17 +1771,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/[成人]蝙蝠视频🔞.py"
     },
     {
-      "key": "欲望之眼🔞",
-      "name": "❤️欲望之眼🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/欲望之眼🔞.py"
-    },
-    {
       "key": "百花资源库",
       "name": "百花",
       "type": 1,
@@ -1889,15 +1785,6 @@
       "api": "https://155api.com/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
-    },
-    {
-      "key": "大地",
-      "name": "大地",
-      "type": 0,
-      "api": "http://dadiapi.com/api.php",
-      "quickSearch": 1,
-      "searchable": 1,
-      "filterable": 1
     },
     {
       "key": "ddzy",
@@ -1932,13 +1819,6 @@
       "quickSearch": 1
     },
     {
-      "key": "Nostr",
-      "name": "Nostr推荐",
-      "type": 3,
-      "api": "csp_Nostr",
-      "homePage": "https://www.252035.xyz/xs/tvbox/nostr.html"
-    },
-    {
       "key": "Jable",
       "name": "5❤️Jable🔞",
       "type": 3,
@@ -1947,8 +1827,8 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "ext": "http://pglblb.test.upcdn.net/2026py/jable.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/jable.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/JableTV.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/JableTV.py"
     },
     {
       "key": "jable_失效自愈版",
@@ -1993,28 +1873,6 @@
         "ratio": 1.66
       },
       "api": "http://pglblb.test.upcdn.net/2026py/202610-test/8X8X.py"
-    },
-    {
-      "key": "🔞hubff",
-      "name": "🔞hubff",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/202610-test/hubff.py"
-    },
-    {
-      "key": "🔞优质粉嫩鲍",
-      "name": "🔞优质粉嫩鲍",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/202610-test/优质粉嫩鲍.py"
     },
     {
       "key": "🔞麻豆影院-a354cf68196c",
