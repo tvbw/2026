@@ -1,261 +1,193 @@
-# -*- coding: utf-8 -*-
-#神秘
+# coding=utf-8
 import re
-import urllib.parse
-from base.spider import Spider as BaseSpile
+import json
+import random
+import string
 import requests
+from urllib.parse import urljoin, urlparse
 from bs4 import BeautifulSoup
+from base.spider import Spider
 
-
-class VideoDecryptor:
-    """XOR 128 解密"""
-    @staticmethod
-    def decrypt(text: str) -> str:
-        if not text:
-            return ""
-        try:
-            return ''.join(chr(128 ^ ord(c)) for c in text)
-        except:
-            return text
-
-    @staticmethod
-    def from_js(js: str) -> str:
-        return VideoDecryptor.decrypt(m.group(1)) if (m := re.search(r"document\.write\(l\('([^']+)'\)\)", js)) else ""
-
-
-class Spider(BaseSpile):
+class Spider(Spider):
+    R_IFRAME = re.compile(r'src=["\'](https?://(?:[^"\'/]*(?:d000d|doood|myvidplay)\.[a-z]+)/e/[a-zA-Z0-9]+)', re.I)
+    R_MD5 = re.compile(r"/pass_md5/[^'\"]+")
+    R_EXT = re.compile(r"\.(mp4|flv|m3u8)(\?|$)", re.I)
 
     def init(self, extend=""):
-        self.host = "https://h4ivs.sm431.vip"
-        self.video_host = "https://38.je:38"
-        self.image_host = "https://38.je:36"
+        self.host = 'https://vintagepornfun.com'
+        self.session = requests.Session()
         self.headers = {
-            "User-Agent": "Mozilla/5.0 (Linux; Android 13; 22127RK46C Build/TKQ1.220905.001; wv) AppleWebKit/537.36 (KHTML, like Gecko) Version/4.0 Chrome/104.0.5112.97 Mobile Safari/537.36",
-            "Referer": self.host,
-            "Accept-Language": "zh-CN,zh;q=0.9",
+            'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36',
+            'Referer': self.host, 'Origin': self.host, 'Connection': 'keep-alive'
         }
-        self.cache = {}
+        self.session.headers.update(self.headers)
+        
+        self.sort_conf = {"key": "order", "name": "排序", "value": [
+            {"n": "默认", "v": ""},
+            {"n": "最新", "v": "date"},
+            {"n": "随机", "v": "rand"},
+            {"n": "标题", "v": "title"},
+            {"n": "热度", "v": "comment_count"}
+        ]}
 
-    def get(self, url):
+        self.tag_conf = {"key": "tag", "name": "标签", "value": [
+            {"n": "全部", "v": ""},
+            {"n": "70年代", "v": "70s-porn"},
+            {"n": "80年代", "v": "80s-porn"},
+            {"n": "90年代", "v": "90s-porn"},
+            {"n": "肛交", "v": "anal-sex"},
+            {"n": "亚洲", "v": "asian"},
+            {"n": "大胸", "v": "big-boobs"},
+            {"n": "金发", "v": "blonde"},
+            {"n": "经典", "v": "classic"},
+            {"n": "喜剧", "v": "comedy"},
+            {"n": "绿帽", "v": "cuckold"},
+            {"n": "黑人", "v": "ebony"},
+            {"n": "欧洲", "v": "european"},
+            {"n": "法国", "v": "french"},
+            {"n": "德国", "v": "german"},
+            {"n": "群交", "v": "group-sex"},
+            {"n": "多毛", "v": "hairy-porn"},
+            {"n": "跨种族", "v": "interracial"},
+            {"n": "意大利", "v": "italian"},
+            {"n": "女同", "v": "lesbian"},
+            {"n": "熟女", "v": "milf"},
+            {"n": "乱交", "v": "orgy"},
+            {"n": "户外", "v": "public-sex"},
+            {"n": "复古", "v": "retro"},
+            {"n": "少女", "v": "teen-sex"},
+            {"n": "3P", "v": "threesome"},
+            {"n": "老片", "v": "vintage-porn"},
+            {"n": "偷窥", "v": "voyeur"}
+        ]}
+
+    def getName(self): return "复古片"
+    def isVideoFormat(self, url): return bool(url) and ('.m3u8' in url or self.R_EXT.search(url))
+
+    def _fetch(self, url, headers=None):
         try:
-            r = requests.get(url, headers=self.headers, timeout=15)
+            r = self.session.get(url, headers=headers or self.headers, timeout=15)
             r.raise_for_status()
-            r.encoding = "utf-8"
-            return r.text
-        except:
-            return "神秘电影"
+            return BeautifulSoup(r.text, "html.parser")
+        except: return None
 
-    def img_url(self, url):
-        """格式化图片URL"""
-        if not url:
-            return ""
-        if url.startswith("//"):
-            url = "https:" + url
-        elif url.startswith("/"):
-            url = self.image_host + url
-        return f"{url}@User-Agent={self.headers['User-Agent']}@Referer={self.host}/"
-
-    def parse(self, el):
-        """解析卡片"""
-        a = el if el.name == 'a' else el.find('a')
-        if not a or not (href := a.get("href", "")):
-            return None
-        
-        href = self.host + href if href.startswith("/") else href
-        if not (vid := re.search(r"/vid/(\d+)", href)):
-            return None
-        
-        vid = vid.group(1)
-        title = ""
-
-        # 解密标题
-        if p := el.find('p'):
-            if s := p.find('script'):
-                if s.string:
-                    title = VideoDecryptor.from_js(s.string)
-            title = title or p.get_text(strip=True)
-        
-        if not title:
-            for attr in ['data-title', 'data-name', 'title']:
-                if el.has_attr(attr) and (val := el[attr]):
-                    if (de := VideoDecryptor.decrypt(val)) and len(de) > 3:
-                        title = de
-                        break
-        
-        title = title or "未知标题"
-        if title != "未知标题":
-            self.cache[vid] = title
-
-        # 图片
-        img = ""
-        if node := el.select_one("img"):
-            img = node.get("data-src") or node.get("src") or ""
-        img = img or f"{self.image_host}/{vid}.jpg"
-
-        return {
-            "vod_id": vid,
-            "vod_name": title,
-            "vod_pic": self.img_url(img),
-            "vod_remarks": "",
-        }
-
-    def get_title(self, vid):
-        """从缓存或首页获取标题"""
-        if vid in self.cache:
-            return self.cache[vid]
-        
-        if html := self.get(self.host):
-            soup = BeautifulSoup(html, "html.parser")
-            for link in soup.select('a[href*="/vid/"]'):
-                if f'/vid/{vid}' in link.get('href', ''):
-                    if p := link.find('p'):
-                        if s := p.find('script'):
-                            if s.string and (t := VideoDecryptor.from_js(s.string)):
-                                self.cache[vid] = t
-                                return t
-                        if t := p.get_text(strip=True):
-                            self.cache[vid] = t
-                            return t
-        return None
+    def _resolve_myvidplay(self, url):
+        try:
+            embed = url.replace("/d/", "/e/")
+            for d in ['d000d.com', 'doood.com']: 
+                if d in embed: embed = embed.replace(d, 'myvidplay.com')
+            
+            host = f"{urlparse(embed).scheme}://{urlparse(embed).netloc}"
+            h_req = {"User-Agent": self.headers['User-Agent'], "Referer": self.host}
+            
+            if not (r := self.session.get(embed, headers=h_req, timeout=15)) or not (m := self.R_MD5.search(r.text)):
+                return {'parse': 1, 'url': url, 'header': h_req}
+            
+            h_req["Referer"] = embed
+            prefix = self.session.get(host + m.group(0), headers=h_req, timeout=15).text.strip()
+            
+            if not prefix.startswith("http"): return {'parse': 1, 'url': url, 'header': h_req}
+            
+            token = m.group(0).split("/")[-1]
+            rnd = ''.join(random.choices(string.ascii_letters + string.digits, k=10))
+            return {
+                'parse': 0, 'url': f"{prefix}{rnd}?token={token}",
+                'header': {'User-Agent': self.headers['User-Agent'], 'Referer': f"{host}/", 'Connection': 'keep-alive'}
+            }
+        except: return {'parse': 1, 'url': url, 'header': self.headers}
 
     def homeContent(self, filter):
-        return {
-            "class": [
-                {"type_name": "国产", "type_id": "1"},
-                {"type_name": "日本", "type_id": "2"},
-                {"type_name": "韩国", "type_id": "3"},
-                {"type_name": "欧美", "type_id": "4"},
-                {"type_name": "三级", "type_id": "5"},
-                {"type_name": "动漫", "type_id": "6"},
-            ]
-        }
+        classes = [
+            {"type_name": "最新更新", "type_id": "latest"},
+            {"type_name": "70年代", "type_id": "70s-porn"},
+            {"type_name": "80年代", "type_id": "80s-porn"},
+            {"type_name": "亚洲经典", "type_id": "asian-vintage-porn"},
+            {"type_name": "欧洲经典", "type_id": "euro-porn-movies"},
+            {"type_name": "日本经典", "type_id": "japanese-vintage-porn"},
+            {"type_name": "法国经典", "type_id": "french-vintage-porn"},
+            {"type_name": "德国经典", "type_id": "german-vintage-porn"},
+            {"type_name": "意大利经典", "type_id": "italian-vintage-porn"},
+            {"type_name": "经典影片", "type_id": "classic-porn-movies"}
+        ]
+        
+        filters = {item['type_id']: [self.sort_conf, self.tag_conf] for item in classes}
+        return {"class": classes, "filters": filters}
 
-    def homeVideoContent(self):
-        if not (html := self.get(self.host)):
-            return {"list": []}
-        
-        soup = BeautifulSoup(html, "html.parser")
-        videos = [v for v in (self.parse(el) for el in soup.select(".vodbox, .stui-vodlist__box, .vodlist__box, .video-card, .item")) if v]
-        
-        if not videos:
-            videos = [{"vod_id": v, "vod_name": "未知标题", "vod_pic": self.img_url(f"{self.image_host}/{v}.jpg"), "vod_remarks": ""} 
-                     for v in re.findall(r'\[]\(/vid/(\d+)\.html\)', html)]
-        
-        return {"list": videos}
+    def homeVideoContent(self): 
+        return {'list': []}
 
     def categoryContent(self, tid, pg, filter, extend):
-        if tid == "0":
-            url = self.host if int(pg) == 1 else f"{self.host}/page/{pg}.html"
+        if tid == "latest":
+            url = self.host if pg == "1" else f"{self.host}/page/{pg}/"
         else:
-            url = f"{self.host}/list/{tid}.html" if int(pg) == 1 else f"{self.host}/list/{tid}/{pg}.html"
+            base = f"{self.host}/category/{tid}"
+            url = f"{base}/" if pg == "1" else f"{base}/page/{pg}/"
         
-        if not (html := self.get(url)):
-            return {"list": [], "page": pg, "pagecount": 1, "limit": 30, "total": 0}
-        
-        soup = BeautifulSoup(html, "html.parser")
-        videos = [v for v in (self.parse(el) for el in soup.select(".vodbox, .stui-vodlist__box, .vodlist__box, .video-card, .item")) if v]
-        
-        if not videos:
-            videos = [{"vod_id": v, "vod_name": "未知标题", "vod_pic": self.img_url(f"{self.image_host}/{v}.jpg"), "vod_remarks": ""} 
-                     for v in re.findall(r'\[]\(/vid/(\d+)\.html\)', html)]
-        
-        last = max([int(m.group(1)) for a in soup.select("a[href*='list/']") if (m := re.search(r"/list/\d+/(\d+)\.html", a.get("href", "")))], default=int(pg))
-        
-        return {"list": videos, "page": pg, "pagecount": max(last, 1), "limit": 30, "total": 99999}
+        query_parts = []
+        if 'order' in extend and extend['order']:
+            query_parts.append(f"orderby={extend['order']}")
+        if 'tag' in extend and extend['tag']:
+            query_parts.append(f"tag={extend['tag']}")
+            
+        if query_parts:
+            sep = '&' if '?' in url else '?'
+            url += sep + '&'.join(query_parts)
 
-    def searchContent(self, key, quick, pg="1"):
-        url = f"{self.host}/so.html"
-        params = {"wd": key}
-        if int(pg) > 1:
-            params["page"] = pg
+        return self._get_list(url, int(pg))
+
+    def _get_list(self, url, page=1):
+        videos = []
+        if soup := self._fetch(url):
+            for item in soup.select('article'):
+                if not (a := item.select_one('a[href]')): continue
+                
+                img = item.select_one('img')
+                pic = img.get('data-src') or img.get('src') or ""
+                if pic and not pic.startswith('http'): pic = urljoin(self.host, pic)
+                
+                head = item.select_one('.entry-header')
+                rem = item.select_one('.rating-bar')
+                
+                videos.append({
+                    "vod_id": a['href'],
+                    "vod_name": head.get_text(strip=True) if head else a.get('title', ''),
+                    "vod_pic": pic,
+                    "vod_remarks": rem.get_text(strip=True) if rem else ""
+                })
         
-        html = ""
-        for method in [requests.get, requests.post]:
-            try:
-                r = method(url, params=params if method == requests.get else None, 
-                          data=params if method == requests.post else None, 
-                          headers=self.headers, timeout=15)
-                r.raise_for_status()
-                r.encoding = "utf-8"
-                html = r.text
-                break
-            except:
-                continue
-        
-        if not html:
-            return {"list": []}
-        
-        soup = BeautifulSoup(html, "html.parser")
-        videos = [v for v in (self.parse(el) for el in soup.select(".vodbox, .stui-vodlist__box, .vodlist__box, .video-card, .item")) if v]
-        
-        if not videos:
-            videos = [{"vod_id": v, "vod_name": "未知标题", "vod_pic": self.img_url(f"{self.image_host}/{v}.jpg"), "vod_remarks": ""} 
-                     for v in re.findall(r'\[]\(/vid/(\d+)\.html\)', html)]
-        
-        last = max([int(m.group(1)) for a in soup.select("a[href*='so.html'], .pagination a, .page-link") 
-                   if (m := re.search(r"[?&]page=(\d+)", a.get("href", "")))], default=int(pg))
-        
-        return {"list": videos, "page": pg, "pagecount": max(last, 1), "limit": 30, "total": 99999}
+        return {
+            "list": videos, 
+            "page": page, 
+            "pagecount": page + 1 if videos else page, 
+            "limit": 20, 
+            "total": 999
+        }
 
     def detailContent(self, ids):
-        vid = ids[0]
-        if not (html := self.get(f"{self.host}/vid/{vid}.html")):
-            return {"list": []}
+        if not (soup := self._fetch(ids[0])): return {'list': []}
         
-        soup = BeautifulSoup(html, "html.parser")
+        meta_img = soup.find('meta', property='og:image')
+        meta_desc = soup.find('meta', property='og:description')
         
-        # 标题
-        title = self.get_title(vid)
-        if not title:
-            if t := soup.find('title'):
-                title = re.sub(r'\s*[-_|]\s*.{0,20}$', '', t.get_text(strip=True)).strip()
-            
-            if not title or len(title) < 5:
-                for sel in ['h1', 'h2', '.video-title', '.title']:
-                    if (el := soup.select_one(sel)) and (txt := el.get_text(strip=True)) and len(txt) > 5:
-                        title = txt
-                        break
-        
-        title = title or f"视频{vid}"
-        
-        # 图片
-        pic = ""
-        for sel in ['.picbox img', '.vodimg img', '.video-pic img', '.poster img', 'img[data-id]']:
-            if (node := soup.select_one(sel)) and (p := node.get("data-src") or node.get("src")) and 'favicon' not in p.lower():
-                pic = p
-                break
-        
-        if not pic or 'favicon' in pic.lower():
-            if meta := soup.select_one('meta[property="og:image"]'):
-                pic = meta.get('content', '')
-        
-        pic = pic or f"{self.image_host}/{vid}.jpg"
-        
-        # 简介
-        desc = soup.select_one(".vodinfo, .video-info, .content, .intro, .description")
-        desc = desc.get_text(strip=True) if desc else ""
-        
+        play_url = ""
+        if m := self.R_IFRAME.search(str(soup)): play_url = m.group(1)
+        elif iframe := soup.select_one('iframe[src*="/e/"]'): play_url = iframe['src']
+
         return {"list": [{
-            "vod_id": vid,
-            "vod_name": title,
-            "vod_pic": self.img_url(pic),
-            "vod_content": desc,
-            "vod_play_from": "神秘线路",
-            "vod_play_url": f"全集${vid}@@0@@1",
+            "vod_id": ids[0],
+            "vod_name": soup.select_one('h1').get_text(strip=True) if soup.select_one('h1') else "",
+            "vod_pic": meta_img['content'] if meta_img else "",
+            "vod_content": meta_desc['content'] if meta_desc else "",
+            "vod_play_from": "文艺复兴",
+            "vod_play_url": f"HD${play_url}" if play_url else "无资源$#"
         }]}
 
+    def searchContent(self, key, quick, pg="1"):
+        return self._get_list(f"{self.host}/page/{pg}/?s={requests.utils.quote(key)}", int(pg))
+
     def playerContent(self, flag, id, vipFlags):
-        vid = id.split("@@")[0]
-        return {"parse": 0, "url": f"{self.video_host}/{vid}/hls/index.m3u8", "header": self.headers}
+        if flag == 'myvidplay' or any(x in id for x in ['myvidplay', 'd000d', 'doood']):
+            return self._resolve_myvidplay(id)
+        return {'parse': 1, 'url': id, 'header': self.headers}
 
-    def localProxy(self, param):
-        return {"code": 404, "content": ""}
-
-    def isVideoFormat(self, url):
-        return ".m3u8" in url.lower()
-
-    def manualVideoCheck(self):
-        pass
-
-    def destroy(self):
-        pass
+    def localProxy(self, params): pass
