@@ -202,7 +202,7 @@
     },
     {
       "key": "fulleroticmovies1",
-      "name": "经典世界sex电影1｜🔞",
+      "name": "经典世界sex电影｜🔞",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -212,19 +212,8 @@
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/fulleroticmovies.py"
     },
     {
-      "key": "fulleroticmovies2",
-      "name": "经典世界sex电影2｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/Vashiel/repository.adulthideout/ead2b6aebc40cfc549e7509c8ef5354d36399425/plugin.video.adulthideout/resources/websites/fulleroticmovies.py#L38"
-    },
-    {
-      "key": "VF四级老片1",
-      "name": "经典四级老片1｜🔞",
+      "key": "vintagepornfun.com",
+      "name": "经典四级老片｜🔞",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -232,17 +221,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/smdy.py"
-    },
-    {
-      "key": "VF四级老片2",
-      "name": "经典四级老片2｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/film.py"
     },
     {
       "key": "番茄资源",
