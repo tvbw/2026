@@ -137,7 +137,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/ge6bu6/1/f515881edb8b9cbab8f79e4d9e3411dbe029c622/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7_1.py#L53"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj1.py"
     },
     {
 
@@ -150,28 +150,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
-    },
-    {
-      "key": "AV01",
-      "name": "AV01【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/av01.py"
-    },
-    {
-      "key": "MissAV",
-      "name": "MissAV【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/missav.py"
     },
     {
       "key": "csp_xbpq_禁片天堂1",
