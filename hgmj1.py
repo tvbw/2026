@@ -17,15 +17,15 @@ class Spider:
         self.cache = {}
         self.cache_ttl = 300
         self.ua = "Mozilla/5.0 (Linux; Android 12; Pixel 6) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Mobile Safari/537.36"
-        self._domains_fetched = False
-        self.classical_map = {           
+        self.classical_map = {
             "成人": "风月", "淫乱": "荒淫", "婊": "贱", "强奸": "强占",
             "无码": "素纱", "有码": "遮面", "熟女": "徐娘", "人妻": "罗敷",
             "护士": "药女", "教师": "先生", "丝袜": "丝履", "巨乳": "丰盈",
             "偷拍": "窥帘", "乱伦": "禁脔", "激情": "云雨", "色情": "春宫",
             "淫秽": "秽乱", "赌博": "孤注", "广告": "告示", "荡妇": "淫娃",
             "出轨": "逾墙", "偷情": "私会", "绿帽": "翠冠", "娇妻": "美眷",
-            "嫩": "稚", "骚": "浪", "欲": "念", "肉": "身", "穴": "谷",}
+            "嫩": "稚", "骚": "浪", "欲": "念", "肉": "身", "穴": "谷",
+        }
         self.minor_map = {
             "萝莉": "豆蔻", "幼女": "玉蕊", "少女": "碧玉", "学生": "书生",
             "童": "稚子", "未成年": "未及笄", "teen": "豆蔻", "loli": "豆蔻",
@@ -64,45 +64,25 @@ class Spider:
             return text
 
     def _fetch_domains(self):
-        """从 /app/config 拉取最新的 API 域名与图片域名（修复：同时解析图片域名）"""
-        try:
-            data = self._request("/app/config", auth=False)
-        except Exception:
-            return
-        if not data or not data.get("domains"):
-            return
-        domains = data["domains"]
-
-        # 1) API 域名
-        apis = [self._xor_decrypt(d) for d in domains.get("api", []) or []]
-        apis = [d.rstrip("/") + "/api" for d in apis if d]
-        if apis:
-            self.api_bases = apis
-
-        # 2) 图片域名（修复：原代码漏掉了这一段）
-        img_val = (
-            domains.get("image")
-            or domains.get("img")
-            or domains.get("cdn")
-            or domains.get("static")
-            or domains.get("image_host")
-            or []
-        )
-        if isinstance(img_val, str):
-            img_val = [img_val]
-        imgs = [self._xor_decrypt(d) for d in img_val]
-        imgs = [d.rstrip("/") for d in imgs if d]
-        if imgs:
-            self.img_base = imgs[0]
+        for base in self.api_bases:
+            try:
+                data = self._request(base + "/app/config", auth=False)
+                if data and data.get("domains"):
+                    domains = data["domains"]
+                    apis = [self._xor_decrypt(d) for d in domains.get("api", [])]
+                    apis = [d.rstrip("/") + "/api" for d in apis if d]
+                    if apis:
+                        self.api_bases = apis
+                    return
+            except Exception:
+                continue
 
     def _ensure_token(self):
         if self.token and time.time() < self.token_expire:
             return
         for base in self.api_bases:
             try:
-                body = json.dumps({
-                    "device_id": "web_tvbox_" + hashlib.md5(str(time.time()).encode()).hexdigest()[:16]
-                }).encode("utf-8")
+                body = json.dumps({"device_id": "web_tvbox_" + hashlib.md5(str(time.time()).encode()).hexdigest()[:16]}).encode("utf-8")
                 req = ur.Request(base + "/app/auth/device", data=body, method="POST")
                 req.add_header("User-Agent", self.ua)
                 req.add_header("Content-Type", "application/json")
@@ -117,14 +97,6 @@ class Spider:
                 continue
 
     def _request(self, url, auth=True, method="GET", body=None):
-        # 修复：首次请求时自动拉取配置（API 域名 + 图片域名）
-        if not self._domains_fetched:
-            self._domains_fetched = True
-            try:
-                self._fetch_domains()
-            except Exception:
-                pass
-
         cache_key = url + "|" + method + "|" + (body or "")
         if cache_key in self.cache and time.time() - self.cache[cache_key]["ts"] < self.cache_ttl:
             return self.cache[cache_key]["data"]
@@ -179,21 +151,13 @@ class Spider:
         return None
 
     def _fix_cover(self, cover):
-        """
-        修复：封面一律走本地代理，由 localProxy 带上 Referer 去取图，
-        规避图床的防盗链（直链会被 403）。
-        """
         if not cover:
             return ""
-        if cover.startswith("proxy://"):
-            return cover
         if cover.startswith("http"):
-            url = cover
-        elif cover.startswith("//"):
-            url = "https:" + cover
-        else:
-            url = self.img_base + "/" + cover.lstrip("/")
-        return "proxy://" + url
+            return cover
+        if cover.startswith("//"):
+            return "https:" + cover
+        return self.img_base + "/" + cover.lstrip("/")
 
     def _is_minor(self, text):
         if not text:
@@ -333,9 +297,7 @@ class Spider:
                 play_list = []
                 if eps_data and eps_data.get("list"):
                     for ep in eps_data["list"]:
-                        ep_title = self.desensitize(
-                            ep.get("title", "第" + str(ep.get("ep", "")) + "集")
-                        )
+                        ep_title = self.desensitize(ep.get("title", "第" + str(ep.get("ep", "")) + "集"))
                         play_list.append(ep_title + "$" + str(ep["id"]))
                 play_url = "#".join(play_list)
                 cat_name = ""
@@ -392,40 +354,24 @@ class Spider:
         return {"parse": 0, "jx": 0, "url": "", "header": {}}
 
     def localProxy(self, param):
-        """
-        修复：
-        - 支持 proxy:// 前缀（去掉后再处理）
-        - 支持 cover/xxx 相对路径
-        - 统一返回 dict
-        - 带上 Referer 规避防盗链
-        """
         try:
             if not param:
-                return {"code": 404, "content": b"", "headers": {"Content-Type": "text/plain"}}
-            if param.startswith("proxy://"):
-                param = param[8:]
-
+                return [404, "text/plain", ""]
+            url = param
             if param.startswith("cover/"):
                 slug = param[6:]
-                if slug.startswith("http"):
-                    url = slug
-                else:
-                    url = self.img_base + "/" + slug.lstrip("/")
+                url = self.img_base + "/storage/series/" + slug
             elif param.startswith("http"):
                 url = param
-            else:
-                url = self.img_base + "/" + param.lstrip("/")
-
             req = ur.Request(url)
             req.add_header("User-Agent", self.ua)
             req.add_header("Referer", "https://google.huge1-7wnjsk.com/")
-            req.add_header("Accept", "image/webp,image/apng,image/*,*/*;q=0.8")
             resp = ur.urlopen(req, timeout=15)
             content = resp.read()
             ctype = resp.headers.get("Content-Type", "image/jpeg")
             return {"code": 200, "content": content, "headers": {"Content-Type": ctype}}
         except Exception:
-            return {"code": 404, "content": b"", "headers": {"Content-Type": "text/plain"}}
+            return [404, "text/plain", ""]
 
     def isVideoFormat(self, url):
         return url.endswith(".m3u8") or ".m3u8" in url
