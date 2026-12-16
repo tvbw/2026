@@ -117,17 +117,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
     },
     {
-      "key": "五七短剧",
-      "name": "五七短剧【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/57dj.py"
-    },
-    {
       "key": "其它漫剧",
       "name": "漫剧大全【🔞】",
       "type": 3,
