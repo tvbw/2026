@@ -74,7 +74,7 @@ SEARCH_SIZE = 20
 
 class Spider(Spider):
     name = '黄果漫剧'
-    host = 'https://xmu.vwqofzfb.cc'
+    host = 'xmu.vwqofzfb.cc'
 
     # ------------------------------------------------------------ 生命周期
     def __init__(self):
