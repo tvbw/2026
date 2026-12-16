@@ -139,6 +139,17 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/39f2fa3cc97d0961130fe6c71da5b117071a6803/hgmj1.py"
     },
     {
+      "key": "其它漫剧",
+      "name": "其它漫剧【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/x315600/sjzkn/1b0b2a88eafa5ef69759eb487124e77c3fd2acf8/py/js/%E7%9F%AD%E5%89%A7/AI%E6%BC%AB%E5%89%A7.py#L4"
+    },
+    {
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
