@@ -106,6 +106,40 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
+      "key": "黄果漫剧1",
+      "name": "黄果漫剧1【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/ge6bu6/1/f515881edb8b9cbab8f79e4d9e3411dbe029c622/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
+    },
+    {
+      "key": "黄果漫剧2",
+      "name": "黄果漫剧2【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/71ea967b8615d87020394c3326d94cc3e8bd8b0e/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
+    },
+    {
+      "key": "黄果漫剧3",
+      "name": "黄果漫剧3【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/feng88723/ys/2d8ad81e5355d197c6796adb7fecdda92b141ec9/0723/py/1%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
+    },
+    {
+
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
