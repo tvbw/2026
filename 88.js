@@ -125,7 +125,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/71ea967b8615d87020394c3326d94cc3e8bd8b0e/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L13"
     },
     {
       "key": "黄果漫剧3",
@@ -136,10 +136,9 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/feng88723/ys/2d8ad81e5355d197c6796adb7fecdda92b141ec9/0723/py/1%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/39f2fa3cc97d0961130fe6c71da5b117071a6803/hgmj1.py"
     },
     {
-
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
