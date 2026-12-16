@@ -106,30 +106,8 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "黄果漫剧1",
-      "name": "黄果漫剧1【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/ge6bu6/1/f515881edb8b9cbab8f79e4d9e3411dbe029c622/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L4"
-    },
-    {
-      "key": "黄果漫剧2",
-      "name": "黄果漫剧2【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E9%BB%84%E6%9E%9C%E6%BC%AB%E5%89%A7.py#L13"
-    },
-    {
-      "key": "黄果漫剧3",
-      "name": "黄果漫剧3【🔞】",
+      "key": "风月漫剧",
+      "name": "风月漫剧【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -140,7 +118,7 @@
     },
     {
       "key": "其它漫剧",
-      "name": "其它漫剧【🔞】",
+      "name": "漫剧大全【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
