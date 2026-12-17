@@ -151,6 +151,39 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
     },
     {
+      "key": "海角乱伦",
+      "name": "海角乱伦【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hjll.py"
+    },
+    {
+      "key": "黄色仓库",
+      "name": "黄色仓库【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
+    },
+    {
+      "key": "色花堂",
+      "name": "色花堂【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
+    },
+    {
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
       "type": 3,
