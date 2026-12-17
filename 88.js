@@ -117,7 +117,28 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
     },
     {
-
+      "key": "橙果短剧",
+      "name": "橙果短剧.py｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/qist/tvbox/a17f37ffcde8ed9a53104b1e54518a9180a10290/py/%E6%A9%99%E6%9E%9C%E7%9F%AD%E5%89%A7.py#L4"
+    },
+    {
+      "key": "夜社短剧",
+      "name": "夜社短剧.py｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E5%A4%9C%E7%A4%BE%E7%9F%AD%E5%89%A7.py#L4"
+    },
+    {
       "key": "其它漫剧",
       "name": "漫剧大全【🔞】",
       "type": 3,
@@ -138,28 +159,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj2.py"
-    },
-    {
-      "key": "色花堂",
-      "name": "色花堂【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
-    },
-    {
-      "key": "海角乱伦1",
-      "name": "海角乱伦(关梯).py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E6%B5%B7%E8%A7%92%E4%B9%B1%E4%BC%A6.py#L4"
     },
     {
       "key": "色花堂",
@@ -730,51 +729,7 @@
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/lissav.py"
     },
     {
-      "key": "橙果短剧",
-      "name": "橙果短剧.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/qist/tvbox/a17f37ffcde8ed9a53104b1e54518a9180a10290/py/%E6%A9%99%E6%9E%9C%E7%9F%AD%E5%89%A7.py#L4"
-    },
-    {
-      "key": "夜社短剧",
-      "name": "夜社短剧.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E5%A4%9C%E7%A4%BE%E7%9F%AD%E5%89%A7.py#L4"
-    },
-    {
-      "key": "91动漫",
-      "name": "91动漫.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/wliqi495-create/jaychou123/0f4cec7172cb5e7c95c90675c7ce9aeeb828d485/yingshi/py9/91%E5%8A%A8%E6%BC%AB.py#L4"
-    },
-    {
 
-      "key": "海角",
-      "name": "海角.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/海角.py"
-    },
-    {
       "key": "茄子精品",
       "name": "茄子精品.py｜🔞",
       "type": 3,
@@ -797,18 +752,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E8%82%89%E8%A7%86%E9%A2%91.py#L4"
     },
     {
-      "key": "抖阴",
-      "name": "抖阴.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/xtv1/atv/255204ee14abb025054a2ae1785bd5ff42cce2ad/YJL/py1/%E8%BF%9E%E6%92%AD%E6%8A%96%E9%98%B4.py#L4"
-    },
-    {
-
       "key": "绯色天际",
       "name": "绯色天际.py｜🔞",
       "type": 3,
@@ -818,20 +761,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/绯色天际.py"
-    },
-    {
-      "key": "py_missav免翻全分类版",
-      "name": "5❤️missav免翻【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.33
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/missav免翻全分类版.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "changeable": 1
     },
     {
       "key": "py_4K_fullhd-fullhd2",
