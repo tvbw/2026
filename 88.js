@@ -3,94 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁sextb",
-      "name": "🍁sextb",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/sextb.py"
-    },
-    {
-      "key": "🍁ruzb",
-      "name": "🍁ruzb",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
-    },
-    {
-      "key": "🍁mitao",
-      "name": "🍁mitao",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mitao.py"
-    },
-    {
-      "key": "🍁huangdou",
-      "name": "🍁huangdou",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/huangdou.py"
-    },
-    {
-      "key": "🍁cjjh",
-      "name": "🍁cjjh",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/cjjh.py"
-    },
-    {
-      "key": "🍁4kjh",
-      "name": "🍁4kjh",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/4kjh.py"
-    },
-    {
-      "key": "🍁hsck",
-      "name": "🍁hsck",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
-    },
-    {
-      "key": "🍁hjll",
-      "name": "🍁hjll",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hjll.py"
-    },
-    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -194,17 +106,19 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-      "key": "红果黄剧2",
-      "name": "5❤️红果黄剧【🔞】",
+
+      "key": "🍁huangdou",
+      "name": "🍁超级短剧",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/huangdou.py"
     },
     {
+
       "key": "橙果短剧",
       "name": "橙果短剧.py｜🔞",
       "type": 3,
@@ -225,6 +139,17 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E5%A4%9C%E7%A4%BE%E7%9F%AD%E5%89%A7.py#L4"
+    },
+    {
+      "key": "红果黄剧2",
+      "name": "5❤️红果黄剧【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
     },
     {
       "key": "其它漫剧",
@@ -290,6 +215,17 @@
         "type": "rect",
         "ratio": 1.65
       }
+    },
+    {
+      "key": "🍁sextb",
+      "name": "🍁sextb",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/sextb.py"
     },
     {
       "key": "MissavVip",
@@ -365,6 +301,29 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/smdy.py"
+    },
+    {
+
+      "key": "🍁ruzb",
+      "name": "🍁ruzb",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
+    },
+    {
+      "key": "🍁hsck",
+      "name": "🍁hsck",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
     },
     {
       "key": "番茄资源",
