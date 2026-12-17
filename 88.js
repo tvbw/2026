@@ -118,29 +118,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/huangdou.py"
     },
     {
-
-      "key": "橙果短剧",
-      "name": "橙果短剧.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/qist/tvbox/a17f37ffcde8ed9a53104b1e54518a9180a10290/py/%E6%A9%99%E6%9E%9C%E7%9F%AD%E5%89%A7.py#L4"
-    },
-    {
-      "key": "夜社短剧",
-      "name": "夜社短剧.py｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E5%A4%9C%E7%A4%BE%E7%9F%AD%E5%89%A7.py#L4"
-    },
-    {
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
@@ -150,17 +127,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
-    },
-    {
-      "key": "其它漫剧",
-      "name": "漫剧大全【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/x315600/sjzkn/1b0b2a88eafa5ef69759eb487124e77c3fd2acf8/py/js/%E7%9F%AD%E5%89%A7/AI%E6%BC%AB%E5%89%A7.py#L4"
     },
     {
       "key": "黄果漫剧2",
