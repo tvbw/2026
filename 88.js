@@ -129,30 +129,8 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/x315600/sjzkn/1b0b2a88eafa5ef69759eb487124e77c3fd2acf8/py/js/%E7%9F%AD%E5%89%A7/AI%E6%BC%AB%E5%89%A7.py#L4"
     },
     {
-      "key": "黄果漫剧",
-      "name": "黄果漫剧【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj.py"
-    },
-    {
-      "key": "黄果漫剧1",
-      "name": "黄果漫剧1【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj1.py"
-    },
-    {
       "key": "黄果漫剧2",
-      "name": "黄果漫剧2【🔞】",
+      "name": "风月漫剧【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -160,17 +138,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj2.py"
-    },
-    {
-      "key": "黄果漫剧3",
-      "name": "黄果漫剧3🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj3.py"
     },
     {
       "key": "色花堂",
