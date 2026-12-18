@@ -6,7 +6,7 @@ from base.spider import Spider as BaseSpider
 class Spider(BaseSpider):
     def __init__(self):
         super().__init__(); 
-        self.base = 'https://www.91rb.com'; 
+        self.base = 'https://rb.9hunb.icu'; 
         self.headers = {
             'User-Agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/124.0 Safari/537.36', 
             'Accept-Language': 'zh-CN,zh;q=0.9,en;q=0.8', 
