@@ -3,6 +3,28 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁18j.py",
+      "name": "🍁18聚合",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://raw.githubusercontent.com/tvbw/2026/refs/heads/main/18j.py"
+    },
+    {
+      "key": "🍁黄豆爽",
+      "name": "🍁黄豆爽",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/%E9%BB%84%E8%B1%86%E7%88%BD.py"
+    },
+    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
