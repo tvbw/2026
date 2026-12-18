@@ -3,6 +3,44 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁2048短剧",
+      "name": "🍁2048短剧",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jsjhshs/zwtvbox/afa6eb1c54c13159406d42824da02be2c245f319/py/%E8%87%AA%E7%BC%96/2048%E7%9F%AD%E5%89%A7.py#L4"
+    },
+    {
+      "key": "🍁2048短剧1",
+      "name": "🍁2048短剧1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/xjyss/TT/37a30aeb014edacf49eaaf20127cf987bcc51f94/PY/2048%E7%9F%AD%E5%89%A7.py#L4"
+    },
+    {
+      "key": "csp_xbpq_248",
+      "name": "❤️2048短剧XB【🔞】",
+      "type": 3,
+      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
+      "playerType": 2,
+      "api": "csp_XBPQ",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/xjyss/TT/37a30aeb014edacf49eaaf20127cf987bcc51f94/XBPQ/2048%E7%9F%AD%E5%89%A7.json#L4",
+      "style": {
+        "type": "rect",
+        "ratio": 1.65
+      }
+    },
+    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
