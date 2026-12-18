@@ -3,6 +3,94 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁oxaxtv",
+      "name": "🍁oxaxtv",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
+    },
+    {
+      "key": "🍁oxax",
+      "name": "🍁oxax",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxax.py"
+    },
+    {
+      "key": "🍁OxAx1",
+      "name": "🍁OxAx1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/OxAx1.py"
+    },
+    {
+      "key": "🍁91rb",
+      "name": "🍁91rb",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91rb.py"
+    },
+    {
+      "key": "🍁51dj",
+      "name": "🍁51dj",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51dj.py"
+    },
+    {
+      "key": "🍁18cb",
+      "name": "🍁18cb",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18cb.py"
+    },
+    {
+      "key": "🍁18av400",
+      "name": "🍁18av400",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av400.py"
+    },
+    {
+      "key": "🍁18CM",
+      "name": "🍁18CM",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18CM.py"
+    },
+    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -290,6 +378,14 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
+    },
+    {
+      "key": "高清资源",
+      "name": "🔞高清资源",
+      "type": 1,
+      "api": "https://api.heiapi.cc/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
     },
     {
       "key": "番茄资源",
