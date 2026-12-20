@@ -117,18 +117,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/mrdld_v9.py"
     },
     {
-
-      "key": "🍁huangdou",
-      "name": "🍁超级短剧",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/huangdou.py"
-    },
-    {
       "key": "红果黄剧2",
       "name": "5❤️红果黄剧【🔞】",
       "type": 3,
@@ -151,18 +139,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hgmj2.py"
     },
     {
-      "key": "🍁oxaxtv",
-      "name": "🍁oxaxtv",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
-    },
-    {
-
       "key": "csp_xbpq_禁片天堂1",
       "name": "❤️禁片天堂1【🔞】",
       "type": 3,
@@ -488,6 +464,17 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91ds.py"
+    },
+    {
+      "key": "🍁oxaxtv",
+      "name": "🍁oxaxtv",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
     },
     {
       "key": "91黑料",
