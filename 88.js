@@ -3,28 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁18j.py",
-      "name": "🍁18聚合",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://raw.githubusercontent.com/tvbw/2026/refs/heads/main/18j.py"
-    },
-    {
-      "key": "🍁黄豆爽",
-      "name": "🍁黄豆爽",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://cdn.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/%E9%BB%84%E8%B1%86%E7%88%BD.py"
-    },
-    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -45,6 +23,17 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
+    },
+    {
+      "key": "🍁hsck1",
+      "name": "🍁hsck大餐",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
     },
     {
       "key": "香蕉1区",
@@ -281,17 +270,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/smdy.py"
     },
     {
-      "key": "🍁18cb",
-      "name": "🍁18cb",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18cb.py"
-    },
-    {
       "key": "色花堂",
       "name": "色花堂【🔞】",
       "type": 3,
@@ -303,7 +281,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
     },
     {
-
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
@@ -590,17 +567,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
     },
     {
-      "key": "🍁hsck",
-      "name": "🍁hsck",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
-    },
-    {
+
       "key": "香蕉2区",
       "name": "🔞️香蕉2区【🔞】",
       "type": 3,
