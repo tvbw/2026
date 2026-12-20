@@ -1,7 +1,7 @@
 #!/usr/bin/python
 # coding=utf-8
 # 黄色仓库-hsck.tv TVBox Python Spider v1.0.0
-# 入口: https://www.hsck.net (https 301 到当前 9976hsck.cc 镜像, 2026-11-14 实测为 444.9976hsck.cc,
+# 入口: https://www.hsck.pw(https 301 到当前 9976hsck.cc 镜像, 2026-11-14 实测为 444.9976hsck.cc,
 #   333.9976hsck.cc 仍存活作备用; 注意 http://www.hsck.net/ 只回 423 字节 JS 跳转壳, 必须走 https)
 # 播放链: 详情页 /v5/{id}-1-1.html 取 AK='64位hex' -> POST /static/count.php
 #   (form: id,sid=1,nid=1,tk,x=200,y=300,dt=1500,sw=1080,sh=1920,g=1)
@@ -22,8 +22,8 @@ from base.spider import Spider
 class Spider(Spider):
     def __init__(self):
         super().__init__()
-        self.entry = "https://www.hsck.net"
-        self.mirrors = ["https://444.9976hsck.cc", "https://333.9976hsck.cc"]
+        self.entry = "https://www.hsck.pw"
+        self.mirrors = ["https://222.2gck.cc/", "https://111.019hsck.cc/"]
         self.host = ""
         self.header = {"User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36", "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8", "Accept-Language": "zh-CN,zh;q=0.9"}
         self.session = requests.Session()
