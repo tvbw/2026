@@ -73,6 +73,19 @@
       "quickSearch": 1
     },
     {
+      "key": "量子资源",
+      "name": "量子资源",
+      "type": 1,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://lzzyapi.com/api.php/provide/vod/mm3u8",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
       "key": "巨量资源",
       "name": "巨量资源",
       "type": 1,
