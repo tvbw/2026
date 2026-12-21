@@ -38,17 +38,6 @@
       "quickSearch": 1
     },
     {
-      "key": "枫林影视",
-      "name": "枫林影视",
-      "type": 4,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://192.129.140.23:5757/api/枫林影视?pwd=dzyyds"
-    },
-    {
       "key": "独播库",
       "name": "独播库",
       "type": 4,
@@ -69,19 +58,6 @@
         "ratio": 1.66
       },
       "api": "https://dyttzy.tv/api.php/provide/vod/?ac=list",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "量子资源",
-      "name": "量子资源",
-      "type": 1,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://lzzyapi.com/api.php/provide/vod/mm3u8",
       "searchable": 1,
       "quickSearch": 1
     },
@@ -108,32 +84,6 @@
         "ratio": 1.66
       },
       "api": "https://apibfzy.com/api.php/provide/vod/?ac=list",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "优质资源",
-      "name": "优质资源",
-      "type": 1,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://api.yyzy-tv.vip/inc/apijson.php",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "无水印采集",
-      "name": "无水印采集",
-      "type": 1,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://api.wsyzy.net/api.php/provide/vod/?ac=list",
       "searchable": 1,
       "quickSearch": 1
     },
