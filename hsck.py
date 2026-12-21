@@ -11,7 +11,7 @@ from typing import List, Optional
 
 app = FastAPI()
 
-BASE_URL = os.getenv('BASE_URL', 'https://www.hsck.la')
+BASE_URL = os.getenv('BASE_URL', 'https://www.hsck.pw')
 
 async def fetch_with_retry(url: str, max_retries: int = 3) -> str:
     async with httpx.AsyncClient() as client:
