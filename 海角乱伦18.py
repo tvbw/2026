@@ -9,7 +9,7 @@ from urllib.parse import quote, urljoin, urlsplit
 
 from base.spider import Spider as BaseSpider
 
-HOST = "https://www.haijiao.com"
+HOST = "https://b57d7a8eb2ac74.xyz/home"
 RAW_PROXY = "https://huangguo-parser.yishengheqiu7679.workers.dev/raw?url="
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/126.0.0.0 Safari/537.36"
 PAGE = 50
