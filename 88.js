@@ -3,8 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-
-
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -25,6 +23,90 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
+    },
+    {
+      "key": "枫林影视",
+      "name": "枫林影视",
+      "type": 4,
+      "api": "http://192.129.140.23:5757/api/枫林影视?pwd=dzyyds"
+    },
+    {
+      "key": "独播库",
+      "name": "独播库",
+      "type": 4,
+      "api": "http://192.129.140.23:5757/api/独播库?do=py&pwd=dzyyds"
+    },
+    {
+      "key": "影牛",
+      "name": "影牛",
+      "type": 1,
+      "api": "https://moovie.c2v2.com/api/vod",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "巨量资源",
+      "name": "巨量资源",
+      "type": 1,
+      "api": "https://api.juliang.live/api/provide/vod",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "量子资源",
+      "name": "量子资源",
+      "type": 1,
+      "api": "http://23.224.101.30/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "暴风资源",
+      "name": "暴风资源",
+      "type": 1,
+      "api": "https://apibfzy.com/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "优质资源",
+      "name": "优质资源",
+      "type": 1,
+      "api": "https://api.yyzy-tv.vip/inc/apijson.php",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "电影天堂",
+      "name": "电影天堂",
+      "type": 1,
+      "api": "https://dyttzy.tv/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "艾旦影视",
+      "name": "艾旦影视",
+      "type": 1,
+      "api": "https://www.lovedan.net/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "西瓜资源",
+      "name": "西瓜资源",
+      "type": 1,
+      "api": "https://xiguazy.tv/api.php/provide/vod/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "无水印采集",
+      "name": "无水印采集",
+      "type": 1,
+      "api": "https://api.wsyzy.net/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1
     },
     {
       "key": "🍁香蕉test1",
@@ -330,7 +412,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/熟女汇.py"
     },
     {
-
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
@@ -490,7 +571,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
     },
     {
-
       "key": "ss采集聚合",
       "name": "5❤️ss采集聚合｜🔞",
       "type": 3,
@@ -602,7 +682,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
     },
     {
-
       "key": "香蕉2区",
       "name": "🔞️香蕉2区【🔞】",
       "type": 3,
@@ -778,7 +857,6 @@
       "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/lissav.py"
     },
     {
-
       "key": "茄子精品",
       "name": "茄子精品.py｜🔞",
       "type": 3,
