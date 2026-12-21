@@ -38,40 +38,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/香蕉.py"
     },
     {
-      "key": "🍁香蕉test2",
-      "name": "🍁香蕉test2",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/xtv1/atv/a90a0359736bb03554c73a06d28684e4519046d2/YJL/py/%E9%A6%99%E8%95%89%E8%A7%86%E9%A2%91.py#L19"
-    },
-    {
-      "key": "🍁香蕉test3",
-      "name": "🍁香蕉test3",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/lyqnihao/m3u8/c093096bbd34200da9d5f777a602d0c4c280b145/FGBLH/FG/py/%E9%A6%99%E8%95%89%E8%A7%86%E9%A2%91.py#L19"
-    },
-    {
-      "key": "🍁香蕉test4",
-      "name": "🍁香蕉test4",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/alantang1977/aj/fa8a161bba4be3dea332dc562f009b88de062df5/js/%E8%8B%B9%E6%9E%9C%E8%A7%86%E9%A2%91.py#L21"
-    },
-    {
-
       "key": "🍁hsck1",
       "name": "🍁hsck大餐",
       "type": 3,
