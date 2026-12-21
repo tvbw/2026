@@ -301,6 +301,11 @@
       "key": "桃花资源",
       "name": "🔞桃花资源",
       "type": 1,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
       "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
       "searchable": 1,
       "quickSearch": 1
@@ -309,6 +314,11 @@
       "key": "番号资源",
       "name": "🔞番号资源",
       "type": 1,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
       "api": "http://fhapi9.com/api.php/provide/vod/mm3u8",
       "searchable": 1,
       "quickSearch": 1
@@ -317,6 +327,11 @@
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
       "api": "https://fqzy.me/api.php/provide/vod/?ac=list",
       "searchable": 1,
       "quickSearch": 1
@@ -325,7 +340,12 @@
       "key": "CK资源",
       "name": "🔞CK资源",
       "type": 1,
-      "api": "https://ckbh1.xyz/api.php/provide/vod/at/json/",
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.33
+      },
+      "api": "https://ckbh1.xyz/api.php/provide/vod/",
       "searchable": 1,
       "quickSearch": 1
     },
