@@ -298,6 +298,38 @@
       "changeable": 1
     },
     {
+      "key": "桃花资源",
+      "name": "🔞桃花资源",
+      "type": 1,
+      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "番号资源",
+      "name": "🔞番号资源",
+      "type": 1,
+      "api": "http://fhapi9.com/api.php/provide/vod/mm3u8",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "番茄资源",
+      "name": "🔞番茄资源",
+      "type": 1,
+      "api": "https://fqzy.me/api.php/provide/vod/?ac=list",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
+      "key": "CK资源",
+      "name": "🔞CK资源",
+      "type": 1,
+      "api": "https://ckbh1.xyz/api.php/provide/vod/at/json/",
+      "searchable": 1,
+      "quickSearch": 1
+    },
+    {
       "key": "csp_xbpq_s直播【🔞】",
       "name": "❤️StripChat直播1【🔞】",
       "type": 3,
@@ -391,22 +423,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/熟女汇.py"
     },
     {
-      "key": "番茄资源",
-      "name": "🔞番茄资源",
-      "type": 1,
-      "api": "http://fhapi9.com/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "桃花资源",
-      "name": "🔞桃花资源",
-      "type": 1,
-      "api": "https://thzy1.me/api.php/provide/vod/mm3u8/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "搜AV资源",
       "name": "🔞搜AV资源",
       "type": 1,
@@ -490,14 +506,6 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
     },
     {
-      "key": "番号",
-      "name": "🔞番号资源",
-      "type": 1,
-      "api": "http://fhapiby.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
       "key": "黄色仓库",
       "name": "🔞黄色仓库",
       "type": 1,
@@ -531,14 +539,7 @@
       "quickSearch": 1
     },
     {
-      "key": "CK资源",
-      "name": "🔞CK资源",
-      "type": 1,
-      "api": "https://ckbh1.xyz/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
+
       "key": "91JAV最终版",
       "name": "❤️91JAV",
       "type": 3,
