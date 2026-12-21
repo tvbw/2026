@@ -27,6 +27,17 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/xb6v修护.py"
     },
     {
+      "key": "🍁香蕉test",
+      "name": "🍁香蕉test",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/香蕉.py"
+    },
+    {
       "key": "🍁hsck1",
       "name": "🍁hsck大餐",
       "type": 3,
