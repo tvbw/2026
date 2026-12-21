@@ -3,83 +3,8 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁SexAV",
-      "name": "🍁SexAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/SexAV.py"
-    },
-    {
-      "key": "🍁bb短剧",
-      "name": "🍁bb短剧",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/bb短剧.py"
-    },
-    {
-      "key": "🍁591AV",
-      "name": "🍁591AV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/591AV.py"
-    },
-    {
-      "key": "🍁杏吧",
-      "name": "🍁杏吧",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/杏吧.py"
-    },
-    {
-      "key": "🍁熟女汇",
-      "name": "🍁熟女汇",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/熟女汇.py"
-    },
-    {
-      "key": "🍁海角乱伦18",
-      "name": "🍁海角乱伦18",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/海角乱伦18.py"
-    },
-    {
-      "key": "🍁学生合集",
-      "name": "🍁学生合集",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/学生合集.py"
-    },
-    {
+
+
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
@@ -301,6 +226,33 @@
       "changeable": 1
     },
     {
+      "key": "csp_xbpq_s直播【🔞】",
+      "name": "❤️StripChat直播1【🔞】",
+      "type": 3,
+      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
+      "playerType": 2,
+      "api": "csp_XBPQ",
+      "searchable": 0,
+      "quickSearch": 0,
+      "filterable": 0,
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/stripchat.json",
+      "style": {
+        "type": "rect",
+        "ratio": 1.65
+      }
+    },
+    {
+      "key": "Cam4直播",
+      "name": "5🍓Cam4直播｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Cam4.py"
+    },
+    {
       "key": "fulleroticmovies1",
       "name": "经典世界sex电影｜🔞",
       "type": 3,
@@ -334,6 +286,40 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zzq1234567890/tvbox1/main/py/%E8%89%B2%E8%8A%B1%E5%A0%82-18sht.py"
     },
     {
+      "key": "🍁bb短剧",
+      "name": "🍁bb短剧",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/bb短剧.py"
+    },
+    {
+      "key": "🍁591AV",
+      "name": "🍁591AV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/591AV.py"
+    },
+    {
+      "key": "🍁熟女汇",
+      "name": "🍁熟女汇",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/熟女汇.py"
+    },
+    {
+
       "key": "番茄资源",
       "name": "🔞番茄资源",
       "type": 1,
@@ -493,33 +479,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
     },
     {
-      "key": "csp_xbpq_s直播【🔞】",
-      "name": "❤️StripChat直播1【🔞】",
-      "type": 3,
-      "jar": "http://pglblb.test.upcdn.net/202610xyqxbpq.jar",
-      "playerType": 2,
-      "api": "csp_XBPQ",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/stripchat.json",
-      "style": {
-        "type": "rect",
-        "ratio": 1.65
-      }
-    },
-    {
-      "key": "Cam4直播",
-      "name": "5🍓Cam4直播｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Cam4.py"
-    },
-    {
+
       "key": "ss采集聚合",
       "name": "5❤️ss采集聚合｜🔞",
       "type": 3,
