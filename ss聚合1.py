@@ -18,7 +18,7 @@ class Spider(Spider):
         's41': {'name': '🌸精品', 'api': 'https://jp98.vip/api.php/provide/vod/mm3u8/'},
         's27': {'name': '☁️精东', 'api': 'http://chujia.cc/api.php/provide/vod/mm3u8/'},
         's6': {'name': '📺搜AV', 'api': 'https://souavzy.net/api.php/provide/vod/mm3u8/'},
-        's2': {'name': '💧番茄', 'api': 'http://fhapi9.com/api.php/provide/vod/mm3u8/'},
+        's2': {'name': '💧番茄', 'api': 'http://fhapiby.com/api.php/provide/vod/mm3u8/'},
         's18': {'name': '📺155', 'api': 'https://155api.com/api.php/provide/vod/mm3u8/'},
         's23': {'name': '📺豆豆', 'api': 'https://api.douapi.cc/api.php/provide/vod/mm3u8/'},
         's45': {'name': '🐾滴滴', 'api': 'https://api.ddapi.cc/api.php/provide/vod/mm3u8/'},
