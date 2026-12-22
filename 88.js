@@ -3,6 +3,50 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁海角1",
+      "name": "🍁海角1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj1.py"
+    },
+    {
+      "key": "🍁海角2",
+      "name": "🍁海角2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj2.py"
+    },
+    {
+      "key": "🍁海角3",
+      "name": "🍁海角3",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj3.py"
+    },
+    {
+      "key": "🍁海角4",
+      "name": "🍁海角4",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj4.py"
+    },
+    {
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
