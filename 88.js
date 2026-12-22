@@ -3,6 +3,29 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁xj9合一",
+      "name": "🍁xj9合一",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9h1.py"
+    },
+    {
+      "key": "🍁618聚合",
+      "name": "🍁618聚合",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/6182104.py"
+    },
+    {
+
       "key": "🍁正宗聚合",
       "name": "🍁影视聚合",
       "type": 3,
