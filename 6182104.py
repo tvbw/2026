@@ -234,7 +234,7 @@ class Spider(BaseSpider):
 
     def get_m3u8_by_mk(self, mk):
         try:
-            api_url = f"https://h5.xxoo475.org/api/v2/vod/reqplay/{mk}"
+            api_url = f"https://h5.xxoox118.org/api/v2/vod/reqplay/{mk}"
             resp = requests.get(api_url, headers=self.headers)
             data = json.loads(resp.text)
             if data.get('retcode') == 3:
