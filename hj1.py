@@ -104,14 +104,13 @@ class Spider(Spider):
         return {
             'class': [
                 {'type_name': '海角首页', 'type_id': '/'},
-                {'type_name': '海角热门', 'type_id': '/sort/hot/'},
                 {'type_name': '今日更新', 'type_id': '/sort/today/'},
+                {'type_name': '海角乱伦', 'type_id': '/category/hjll/'},
+                {'type_name': '海角原创', 'type_id': '/category/hjyc/'},
+                {'type_name': '海角热门', 'type_id': '/sort/hot/'},
                 {'type_name': '海角探花', 'type_id': '/category/hjth/'},
                 {'type_name': '海角网黄', 'type_id': '/category/hjwh/'},
-                {'type_name': '海角看片', 'type_id': '/category/kpzq/'},
                 {'type_name': '海角吃瓜', 'type_id': '/category/hjcg/'},
-                {'type_name': '海角原创', 'type_id': '/category/hjyc/'},
-                {'type_name': '海角乱伦', 'type_id': '/category/hjll/'},
             ],
             'filters': {},
             'list': self._parse_video_list(html),
