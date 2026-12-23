@@ -88,6 +88,28 @@
       "quickSearch": 1
     },
     {
+      "key": "🍁hochu",
+      "name": "🍁Hochu-TV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
+    },
+    {
+      "key": "🍁oxaxtv",
+      "name": "🍁Oxax-TV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
+    },
+    {
       "key": "🍁xj9合一",
       "name": "🍁xj9合一",
       "type": 3,
@@ -605,17 +627,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91ds.py"
     },
     {
-      "key": "🍁oxaxtv",
-      "name": "🍁oxaxtv",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
-    },
-    {
+
       "key": "91黑料",
       "name": "❤️91黑料｜🔞",
       "type": 3,
@@ -682,17 +694,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/51bl1.py"
     },
     {
-      "key": "🍁ruzb",
-      "name": "🍁ruzb",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
-    },
-    {
+
       "key": "香蕉2区",
       "name": "🔞️香蕉2区【🔞】",
       "type": 3,
