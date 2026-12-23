@@ -88,6 +88,39 @@
       "quickSearch": 1
     },
     {
+      "key": "🍁海角社区1",
+      "name": "🍁海角社区1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jsjhshs/zwtvbox/afa6eb1c54c13159406d42824da02be2c245f319/py/%E6%B5%B7%E8%A7%92%E7%A4%BE%E5%8C%BA.py#L25"
+    },
+    {
+      "key": "🍁海角社区2",
+      "name": "🍁海角社区2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/woshishiq1/hipy-drpy2/04acee1fa8c61ee768ba3bc0628fa874385af30d/tenrecha/py-sex/%E6%B5%B7%E8%A7%92%E7%A4%BE%E5%8C%BA.py#L4"
+    },
+    {
+      "key": "🍁海角社区3",
+      "name": "🍁海角社区3",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj1.py"
+    },
+    {
       "key": "🍁hochu",
       "name": "🍁Hochu-TV",
       "type": 3,
