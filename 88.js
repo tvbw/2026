@@ -3,8 +3,53 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁4K网盘聚合",
-      "name": "🍁4K网盘聚合",
+
+      "key": "🍁4K网盘聚合2",
+      "name": "🍁4K网盘聚合2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/4K聚合.py"
+    },
+    {
+      "key": "🍁91短剧",
+      "name": "🍁91短剧",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/91短剧.py"
+    },
+    {
+      "key": "🍁淫民星空",
+      "name": "🍁淫民星空",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/淫民星空.py"
+    },
+    {
+      "key": "🍁黄豆短剧_会员直通版",
+      "name": "🍁黄豆短剧_会员直通版",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/黄豆短剧_会员直通版.py"
+    },
+    {
+      "key": "🍁4K网盘聚合1",
+      "name": "🍁4K网盘聚合1",
       "type": 3,
       "playerType": 2,
       "style": {
