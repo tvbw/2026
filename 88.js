@@ -4,50 +4,8 @@
   "sites": [
     {
 
-      "key": "🍁4K网盘聚合2",
-      "name": "🍁4K网盘聚合2",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/Py/test/4K聚合.py"
-    },
-    {
-      "key": "🍁91短剧",
-      "name": "🍁91短剧",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/Py/test/91短剧.py"
-    },
-    {
-      "key": "🍁淫民星空",
-      "name": "🍁淫民星空",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/Py/test/淫民星空.py"
-    },
-    {
-      "key": "🍁黄豆短剧_会员直通版",
-      "name": "🍁黄豆短剧_会员直通版",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/Py/test/黄豆短剧_会员直通版.py"
-    },
-    {
+
+
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
@@ -57,6 +15,17 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/4K专区.py"
+    },
+    {
+      "key": "🍁4K网盘聚合2",
+      "name": "🍁4K网盘聚合2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/4K聚合.py"
     },
     {
       "key": "🍁正宗聚合",
@@ -144,17 +113,7 @@
       "quickSearch": 1
     },
     {
-      "key": "🍁海角社区",
-      "name": "🍁海角社区",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj1.py"
-    },
-    {
+
       "key": "🍁hochu",
       "name": "🍁Hochu-TV",
       "type": 3,
@@ -302,6 +261,19 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hghj.py"
     },
     {
+
+      "key": "🍁91短剧",
+      "name": "🍁91短剧",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/91短剧.py"
+    },
+    {
+
       "key": "黄果漫剧2",
       "name": "风月漫剧【🔞】",
       "type": 3,
@@ -1088,6 +1060,28 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/supjav.py"
     },
     {
+      "key": "🍁海角社区",
+      "name": "🍁海角社区",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hj1.py"
+    },
+    {
+      "key": "🍁淫民星空",
+      "name": "🍁淫民星空",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "http://pglblb.test.upcdn.net/Py/test/淫民星空.py"
+    },
+    {
       "key": "🔞好色TV",
       "name": "🔞好色TV",
       "type": 3,
@@ -1130,17 +1124,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-Hanime1（免翻）-a40c0174.py"
-    },
-    {
-      "key": "🍁草榴社区",
-      "name": "🍁草榴社区",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/草榴社区.py"
     },
     {
       "key": "sweetpornos+详情页翻译",
