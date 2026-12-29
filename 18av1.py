@@ -1,1079 +1,1483 @@
-# -*- coding: utf-8 -*-
-"""
-TVBox / Biecuile  ·  多源融合 · 番号/演员/标签/厂商 · 4K/1080P 优先  ·  v7
-=========================================================================
-
-本版要保证两件事：**搜得到**，以及**搜到的是高清、可选源**。
-
-哲学推理：
-
-1. 查因（皮尔士）：关键词不是一种东西。`SSIS-001` 是番号（唯一指称），
-   `Aoi Tsukasa` 是人名（路由），`Breasts` 是标签（路由），`S1` 是厂商（路由）。
-   先分类再分派，比一个 `?s=` 吃下所有情况有效得多。
-
-2. 三级阶梯（波普尔的猜想与反驳）：关键词搜索 → 路由搜索（标签/演员/厂商/番号
-   专用路径）→ 榜单兜底 + 本地过滤。每一级都可能被证伪，被证伪就下一级；
-   只有三级全空才算真的没有。
-
-3. 相关性先于清晰度，清晰度先于新旧：命中番号 +300、全文命中 +120、分词命中
-   +40；同分再看 4K→1080P；再看版本（无码 > 英字 > 正片）。相关但模糊的条目
-   留在后面，不挤掉相关且高清的。
-
-4. 亚里士多德的目的因：清晰度是观看的目的，所以它是排序主键之一，
-   并在详情阶段被实证——主清单的 RESOLUTION= 说话，标题的 4K 不算数。
-
-5. 罗尔斯：兜底不该伪装成命中。三级兜底回来的条目若与关键词零相关，
-   会排在正命中之后，而不是删掉。
-
-6. 同一性以番号为准；同番号跨源合并为一条多线路条目，supjav 的
-   FST/ST/VOE 三服务器展开为三条分集，源与清晰度都写在标签里。
-"""
-
-from __future__ import annotations
-
+# 暗网天堂 FongMi 爬虫 v1.0.0（Butterfly，2026-12-26）
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
 import base64
+import hashlib
 import json
-import random
 import re
 import time
-from html import unescape
-from urllib.parse import quote, urljoin, urlsplit
+import urllib.parse
+import uuid
 
-import requests
+PAGE_SIZE = 20
+RESPONSE_KEY = ("vEuk"+"A&w15z4VAD3kAY#fkL#rBnU!WDhN")
+IMG_XOR_KEY = ('fl'+'ekawkfjewaofiowfjfwafhkewa')
+FALLBACK_VID_CDN = ('https://'+'ydcdn22az.vsqjlgbf.cn')
+FALLBACK_IMG_CDN = ("https:/"+"/cdn18az.zwmhsmbo.cn")
+API_HOSTS = [
+    ('h'+'ttps://pmfwiual.nfekbhny.cn'),
+    ('ht'+'tps://gzqskuug.shyaowfj.cn'),
+    ("https"+"://sowgap-apiaw.hxgd688.com"),
+    ("https:"+"//aqkpcs.ynuodpaw.top"),
+    ('https://'+'hnjybawy.awapi-kmcsgw.net'),
+]
+IMG_HOSTS = [
+    ('https://'+'cdn18az.zwmhsmbo.cn'),
+    ('http'+'s://ydcdn22az.vsqjlgbf.cn'),
+    ('https'+'://jwaysw.lwlbukres.top'),
+]
+CATEGORIES = [
+    (
+        ('67d7'+'167d8d6a5c89f96d00a8'),
+        '国产',
+        [
+            (("683"+"98c679c02c870a5445209"), '原创自拍'),
+            (("67d7"+"167e8d6a5c89f96d00b1"), '女子SPA'),
+            (("68398"+"cb69c02c870a5445212"), '饥渴孕妇'),
+            (('683'+'98b1e9c02c870a54451ec'), '反差母狗'),
+            (('6'+'7d7167e8d6a5c89f96d00ad'), '勾引搭讪'),
+            (("6839"+"8d0d9c02c870a544521c"), '直播大秀'),
+            (('67'+'d7167a8d6a5c89f96d0094'), '网红主播'),
+            (('67eff3e7'+'79a2550b8ca64f3d'), '偷窥偷拍'),
+            (("67d7167"+"e8d6a5c89f96d00b0"), '探花大神'),
+            (('6'+'7d7167f8d6a5c89f96d00b8'), '明星淫梦'),
+            (('67'+'d7167a8d6a5c89f96d0091'), '绿帽淫妻'),
+            (("67d71"+"67e8d6a5c89f96d00af"), '美乳巨臀'),
+            (("68398b"+"eb9c02c870a5445200"), '人妖男同'),
+            (('68398c9b'+'9c02c870a544520f'), '偷情良家'),
+            (('67d7167f'+'8d6a5c89f96d00ba'), '成人综艺'),
+            (('67d7'+'167f8d6a5c89f96d00bb'), '经典三级'),
+        ],
+    ),
+    (
+        ('67d71'+'6838d6a5c89f96d00d5'),
+        '传媒',
+        [
+            (('67d7'+'16838d6a5c89f96d00d6'), '麻豆传媒'),
+            (("67d"+"716848d6a5c89f96d00da"), '蜜桃传媒'),
+            (("67d7"+"16848d6a5c89f96d00d7"), '91制片厂'),
+            (("67d71"+"6848d6a5c89f96d00d9"), '糖心Vlog'),
+            (('67d'+'716848d6a5c89f96d00dc'), '精东影业'),
+            (('6'+'7d716848d6a5c89f96d00dd'), '性视界'),
+            (("67d7"+"16858d6a5c89f96d00e1"), 'JVID'),
+            (('67'+'d716848d6a5c89f96d00de'), '兔子先生'),
+            (('67d71684'+'8d6a5c89f96d00db'), '天美传媒'),
+            (("67f09d4"+"bef55fec5dc607224"), '爱豆传媒'),
+            (('6'+'7d716858d6a5c89f96d00e2'), 'SA国际'),
+            (('67'+'d716848d6a5c89f96d00d8'), '星空无限'),
+            (("67d71"+"6858d6a5c89f96d00e3"), 'SWAG'),
+            (("67d716"+"848d6a5c89f96d00df"), '扣扣传媒'),
+            (('67d71685'+'8d6a5c89f96d00e0'), '果冻传媒'),
+            (('67d71685'+'8d6a5c89f96d00e4'), '皇家华人'),
+        ],
+    ),
+    (
+        ('67d7'+'16818d6a5c89f96d00c8'),
+        'AV',
+        [
+            (('67d71'+'6828d6a5c89f96d00c9'), '中文字幕'),
+            (('67d7'+'16828d6a5c89f96d00ca'), '步兵无码'),
+            (("67d"+"716828d6a5c89f96d00cd"), '无码FC2'),
+            (("67d7"+"16828d6a5c89f96d00cb"), '人妻NTR'),
+            (("67d71"+"6828d6a5c89f96d00cc"), '家庭乱伦'),
+            (('67d'+'716828d6a5c89f96d00ce'), '黑鬼巨根'),
+            (('6'+'7d716828d6a5c89f96d00d0'), '群交轮奸'),
+            (("67d7"+"16828d6a5c89f96d00cf"), '职场侵犯'),
+            (('67'+'d716838d6a5c89f96d00d4'), '素人搭讪'),
+            (('67d71683'+'8d6a5c89f96d00d3'), '日韩三级'),
+            (("67d7168"+"38d6a5c89f96d00d2"), '水果派'),
+            (('6'+'7d716838d6a5c89f96d00d1'), '电车痴汉'),
+        ],
+    ),
+    (
+        ('67'+'f0a541ef55fec5dc607298'),
+        '欧美',
+        [
+            (("67f0a"+"55bef55fec5dc60729b"), '欧美精选'),
+            (("67f0a5"+"6fef55fec5dc60729e"), '欧美剧情'),
+            (('67f0a587'+'ef55fec5dc6072a1'), '多P群交'),
+            (('67f0a599'+'ef55fec5dc6072a4'), '黑鬼大屌'),
+            (('67f0'+'a5a9ef55fec5dc6072a7'), '街头搭讪'),
+            (('67f0a'+'5bfef55fec5dc6072aa'), '欧美女同'),
+            (('67f0'+'a5cfef55fec5dc6072ad'), '欧美人兽'),
+            (("67f"+"0a5ddef55fec5dc6072b0"), '欧美人妖'),
+        ],
+    ),
+    (
+        ("67d7"+"16868d6a5c89f96d00e6"),
+        '网黄',
+        [
+            (("67d71"+"6868d6a5c89f96d00e8"), '玩偶姐姐'),
+            (('67d'+'716878d6a5c89f96d00ed'), '柚子猫'),
+            (('6'+'7d716868d6a5c89f96d00e9'), '刘玥'),
+            (("67d7"+"16888d6a5c89f96d00f6"), 'Cola酱'),
+            (('67'+'d716878d6a5c89f96d00eb'), '辛尤里'),
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
+            (('67d71688'+'8d6a5c89f96d00f5'), 'NicoLove'),
+            (("67d7168"+"68d6a5c89f96d00ea"), '台北娜娜'),
+            (('6'+'7d716868d6a5c89f96d00e7'), '唐伯虎'),
+            (('67'+'d716878d6a5c89f96d00ec'), '粉色情人'),
+            (("67d71"+"6888d6a5c89f96d00f4"), ("Daisyb"+"aby")),
+            (('67d71687'+'8d6a5c89f96d00ef'), '台湾粉红兔'),
+            (('67d71687'+'8d6a5c89f96d00f0'), '棒棒糖'),
+        ],
+    ),
+    (
+        ('67d7'+'168c8d6a5c89f96d010c'),
+        '制服',
+        [
+            (('67d71'+'68c8d6a5c89f96d010f'), '空姐'),
+            (('67d7'+'168c8d6a5c89f96d0111'), '丝袜'),
+            (("67d"+"7168d8d6a5c89f96d0113"), '女仆'),
+            (("67d7"+"168d8d6a5c89f96d0114"), '护士'),
+            (("67d71"+"68d8d6a5c89f96d0117"), '兔女郎'),
+            (('67d'+'7168d8d6a5c89f96d0118'), '二次元'),
+            (('6'+'7d7168c8d6a5c89f96d0110'), 'OL职场'),
+            (("67d7"+"168d8d6a5c89f96d0115"), '淫荡新娘'),
+            (('67'+'d7168c8d6a5c89f96d0112'), '古装旗袍'),
+        ],
+    ),
+    (
+        ('67d7167b'+'8d6a5c89f96d009b'),
+        '伦理',
+        [
+            (("67d7167"+"b8d6a5c89f96d009c"), '母子'),
+            (('6'+'7d7167b8d6a5c89f96d009d'), '父女'),
+            (('67'+'d7167c8d6a5c89f96d009e'), '兄妹'),
+            (("67d71"+"67c8d6a5c89f96d009f"), '姐弟'),
+            (("67d716"+"7c8d6a5c89f96d00a0"), '嫂子'),
+            (('67d7167d'+'8d6a5c89f96d00a6'), '舅侄'),
+            (('67d7167c'+'8d6a5c89f96d00a2'), '公媳'),
+            (('67d7'+'167c8d6a5c89f96d00a5'), '祖孙'),
+            (('67d71'+'67c8d6a5c89f96d00a3'), '师生'),
+            (('67d7'+'167c8d6a5c89f96d00a4'), '小姨子'),
+            (("67d"+"7167d8d6a5c89f96d00a7"), '丈母娘'),
+            (("67d7"+"167c8d6a5c89f96d00a1"), '全家乱P'),
+        ],
+    ),
+    (
+        ("67d71"+"6808d6a5c89f96d00bd"),
+        '禁漫',
+        [
+            (('67d'+'716808d6a5c89f96d00bf'), 'H动漫'),
+            (('6'+'7d716808d6a5c89f96d00be'), '3D动画'),
+            (("67d7"+"16808d6a5c89f96d00c0"), '原神'),
+            (('67'+'d716808d6a5c89f96d00c1'), '崩坏'),
+            (('67d71680'+'8d6a5c89f96d00c2'), '斗罗大陆'),
+            (("67d7168"+"18d6a5c89f96d00c3"), '连载动漫'),
+            (('6'+'7d716818d6a5c89f96d00c5'), '守望先锋'),
+            (('67'+'d716818d6a5c89f96d00c4'), '王者荣耀'),
+            (("67d71"+"6818d6a5c89f96d00c7"), 'MMD'),
+            (("67d716"+"818d6a5c89f96d00c6"), 'VAM'),
+            (('67eff5b9'+'79a2550b8ca64f56'), '绝区零'),
+            (('67eff5ce'+'79a2550b8ca64f59'), 'AI短剧'),
+        ],
+    ),
+    (
+        ('6839'+'8a219c02c870a54451dc'),
+        'COS酱',
+        [
+            (('6839b'+'6c09e93d1dff0d2a6fa'), '桃沢樱呀'),
+            (('6839'+'b6e09e93d1dff0d2a6fd'), 'lovely呆玄'),
+            (("683"+"9be239e93d1dff0d2a73c"), 'usejan'),
+            (("6839"+"be759e93d1dff0d2a748"), '安食Ajiki'),
+            (("6839b"+"ea49e93d1dff0d2a74b"), '流年不停'),
+            (('683'+'9beba9e93d1dff0d2a74e'), 'Yuka'),
+            (('6'+'839bed79e93d1dff0d2a751'), '是本末末'),
+            (("6839"+"beed9e93d1dff0d2a754"), 'vams子'),
+            (('68'+'39bf069e93d1dff0d2a757'), '迷失人形'),
+            (('6839bf27'+'9e93d1dff0d2a75a'), '嶋葵'),
+            (("6839bf6"+"29e93d1dff0d2a75d"), '桜满三时'),
+            (('6'+'839bf7c9e93d1dff0d2a760'), '51酱_'),
+            (('68'+'39bf959e93d1dff0d2a763'), 'Newbom'),
+            (("6839b"+"fac9e93d1dff0d2a766"), '凛子酱'),
+            (("6839bf"+"cc9e93d1dff0d2a769"), '樱晚GIGI'),
+            (('6839c022'+'9e93d1dff0d2a770'), 'Bomi보미'),
+            (('6839c03b'+'9e93d1dff0d2a775'), '封疆疆v'),
+            (('6839'+'c0749e93d1dff0d2a77a'), '一小央泽'),
+            (('6839c'+'0ab9e93d1dff0d2a77d'), 'miko酱'),
+            (('6839'+'c0f09e93d1dff0d2a782'), '果咩酱w'),
+            (("683"+"9c1199e93d1dff0d2a787"), '萌芽儿o0'),
+            (("6839"+"c1379e93d1dff0d2a78b"), '许岚LAN'),
+            (("6839c"+"13e9e93d1dff0d2a78f"), '七月喵子'),
+            (('683'+'9c1809e93d1dff0d2a793'), '晓美嫣'),
+            (('6'+'839c1a29e93d1dff0d2a797'), '前羽_rr'),
+            ('6839c1d79e93d1dff0d2a79e', '猫九酱'),
+            ('6839c1eb9e93d1dff0d2a7a3', '一北亦北'),
+            ('6839c25e9e93d1dff0d2a7a6', '雪琪sama'),
+            ('6839c2a59e93d1dff0d2a7a9', 'Pia'),
+            ('6839c2b99e93d1dff0d2a7ac', '末夜787'),
+            ('6839c2d99e93d1dff0d2a7af', '羽生三未'),
+            ('6839c3069e93d1dff0d2a7b2', '晕崽Zz'),
+            ('6839c32d9e93d1dff0d2a7b7', '弥美Mime'),
+            ('6839c3b59e93d1dff0d2a7ba', 'Sameki'),
+            ('6839c3bd9e93d1dff0d2a7bd', '羊大真人'),
+            ('6839c3f79e93d1dff0d2a7c0', '水淼aqua'),
+            ('6839c4099e93d1dff0d2a7c3', '日奈娇'),
+            ('6839c4229e93d1dff0d2a7c6', '二佐Nisa'),
+            ('6839c4469e93d1dff0d2a7c9', '面饼仙儿'),
+            ('6839c4619e93d1dff0d2a7cc', '桜井宁宁'),
+            ('6839c4879e93d1dff0d2a7cf', '九曲jean'),
+            ('6839c4bb9e93d1dff0d2a7d2', '云溪'),
+            ('6839c4d69e93d1dff0d2a7d5', '姜仁卿'),
+            ('6839c4ff9e93d1dff0d2a7d8', 'ElyEE子'),
+            ('6839c5149e93d1dff0d2a7db', '花铃'),
+            ('6839c5229e93d1dff0d2a7de', '清水由乃'),
+            ('6839c52e9e93d1dff0d2a7e1', '瓜希酱'),
+        ],
+    ),
+    (
+        '68537a49afbcbae61b431860',
+        '发现',
+        [
+            ('6853b9deafbcbae61b431904', '最新'),
+            ('6aa124fe1672ccef5318782e', 'AI短剧'),
+            ('68537a7cafbcbae61b431865', '巨乳'),
+            ('68537a89afbcbae61b431868', '美臀'),
+            ('68537aa7afbcbae61b431870', '女儿'),
+            ('68538020afbcbae61b43189f', '乱伦'),
+            ('68538037afbcbae61b4318a2', '白虎'),
+            ('68538046afbcbae61b4318a5', '内射'),
+            ('68538055afbcbae61b4318a8', '颜值'),
+            ('68538062afbcbae61b4318ab', '少妇'),
+            ('68538070afbcbae61b4318ae', '群P'),
+            ('69674598daf84e612068173e', '裸贷'),
+        ],
+    ),
+    (
+        '67d717b4b1072484bd5cdc7c',
+        '热门推荐',
+        [
+            ('67d717b5b1072484bd5cdc7e', '真实乱伦'),
+            ('67d717b5b1072484bd5cdc7f', '黑料吃瓜'),
+            ('67d717b5b1072484bd5cdc80', '反差母狗'),
+            ('67d717b5b1072484bd5cdc81', '淫妻分享'),
+            ('67f3d9147b2ce40b1ddd07fa', '原创自拍'),
+        ],
+    ),
+    (
+        '67d717b5b1072484bd5cdc82',
+        '分享交友',
+        [
+            ('67f3da4d7b2ce40b1ddd0808', '自拍分享'),
+            ('67d717b6b1072484bd5cdc84', '绿友换妻'),
+            ('67d717b6b1072484bd5cdc85', '单男交友'),
+            ('67d717b6b1072484bd5cdc87', '单女撩汉'),
+            ('67d717b6b1072484bd5cdc88', '同性交友'),
+            ('67d717b6b1072484bd5cdc86', '同城交友'),
+        ],
+    ),
+    (
+        '6839a5129c02c870a54452d2',
+        '黑料吃瓜',
+        [
+            ('6839a5819c02c870a54452d5', '热门事件'),
+            ('6839a5aa9c02c870a54452da', '明星黑料'),
+            ('6839a5bc9c02c870a54452dd', '主播网红'),
+            ('6839a6029c02c870a54452e3', '裸贷事件'),
+        ],
+    ),
+    (
+        '67d717b8b1072484bd5cdc90',
+        '发现精彩',
+        [
+            ('67d717b8b1072484bd5cdc91', '唯美写真'),
+            ('67d717b8b1072484bd5cdc92', '直播裸聊'),
+            ('67d717b7b1072484bd5cdc8e', '街射抄底'),
+            ('67d717b9b1072484bd5cdc96', '品茶约炮'),
+            ('67d717b7b1072484bd5cdc8b', '孕妇母乳'),
+            ('67d717b7b1072484bd5cdc8f', '捉奸霸凌'),
+            ('6854de9689fc6399ce8c2f23', '备用'),
+        ],
+    ),
+    (
+        '67d7168a8d6a5c89f96d0101',
+        '深网',
+        [
+            ('67d7168a8d6a5c89f96d0103', '重口调教'),
+            ('67d7168b8d6a5c89f96d0105', '重口猎奇'),
+            ('67d7168b8d6a5c89f96d0108', '百科杂谈'),
+            ('67d7168b8d6a5c89f96d0104', '人兽杂交'),
+            ('67d7168b8d6a5c89f96d0107', '情色恐怖'),
+            ('67d7168b8d6a5c89f96d010a', '真实奸尸'),
+            ('67d7168b8d6a5c89f96d0109', '世界禁片'),
+            ('67d7168b8d6a5c89f96d010b', '足拳脚'),
+        ],
+    ),
+    (
+        '67d716798d6a5c89f96d008a',
+        '🔥推荐',
+        [
+            ('67d7167a8d6a5c89f96d0090', '猎奇吃瓜'),
+            ('68398c7f9c02c870a544520c', '强奸迷奸'),
+            ('67d716798d6a5c89f96d008c', '乱伦精选'),
+            ('67d7167a8d6a5c89f96d0095', '缅北禁区'),
+            ('67d7167a8d6a5c89f96d0093', '人兽大战'),
+            ('68398d629c02c870a5445223', '群P激战'),
+            ('67efeb98c7a2abe10988c3e4', '颜值美女'),
+            ('67d7167f8d6a5c89f96d00b5', 'SM调教'),
+            ('67d7167a8d6a5c89f96d008f', '骚女媚黑'),
+            ('67d716798d6a5c89f96d008e', '会所按摩'),
+            ('67d7167a8d6a5c89f96d0096', '街射抄底'),
+            ('68398bc79c02c870a54451fd', '车震野战'),
+            ('68398c069c02c870a5445203', '百合女同'),
+            ('68398c449c02c870a5445206', '熟女少妇'),
+        ],
+    ),
+    (
+        '67d716888d6a5c89f96d00f8',
+        '暗网',
+        [
+            ('67d716898d6a5c89f96d00f9', '人间鬼父'),
+            ('67d716898d6a5c89f96d00fa', 'N号房'),
+            ('67d716898d6a5c89f96d00fb', '血腥恐怖'),
+            ('67d716898d6a5c89f96d00fc', '暴力奸杀'),
+            ('67d716898d6a5c89f96d00fd', '战火纷飞'),
+            ('67d716898d6a5c89f96d00fe', '事故现场'),
+            ('67d7168a8d6a5c89f96d0100', '灵异玄幻'),
+            ('67d716898d6a5c89f96d00ff', '残暴虐杀'),
+        ],
+    ),
+    (
+        '67d717b6b1072484bd5cdc89',
+        '恐怖百科',
+        [
+            ('67d717b7b1072484bd5cdc8a', '重口猎奇'),
+            ('684823160d8ec004bc9a3df9', '血腥暴力'),
+            ('67d717b8b1072484bd5cdc95', '恐怖实录'),
+            ('67d717b7b1072484bd5cdc8c', '新闻事件'),
+            ('67d717b8b1072484bd5cdc94', '奇趣百科'),
+            ('67d717b7b1072484bd5cdc8d', '春药迷奸'),
+        ],
+    ),
+]
+
+
+_AES_SBOX = (
+    0x63,0x7c,0x77,0x7b,0xf2,0x6b,0x6f,0xc5,0x30,0x01,0x67,0x2b,0xfe,0xd7,0xab,0x76,
+    0xca,0x82,0xc9,0x7d,0xfa,0x59,0x47,0xf0,0xad,0xd4,0xa2,0xaf,0x9c,0xa4,0x72,0xc0,
+    0xb7,0xfd,0x93,0x26,0x36,0x3f,0xf7,0xcc,0x34,0xa5,0xe5,0xf1,0x71,0xd8,0x31,0x15,
+    0x04,0xc7,0x23,0xc3,0x18,0x96,0x05,0x9a,0x07,0x12,0x80,0xe2,0xeb,0x27,0xb2,0x75,
+    0x09,0x83,0x2c,0x1a,0x1b,0x6e,0x5a,0xa0,0x52,0x3b,0xd6,0xb3,0x29,0xe3,0x2f,0x84,
+    0x53,0xd1,0x00,0xed,0x20,0xfc,0xb1,0x5b,0x6a,0xcb,0xbe,0x39,0x4a,0x4c,0x58,0xcf,
+    0xd0,0xef,0xaa,0xfb,0x43,0x4d,0x33,0x85,0x45,0xf9,0x02,0x7f,0x50,0x3c,0x9f,0xa8,
+    0x51,0xa3,0x40,0x8f,0x92,0x9d,0x38,0xf5,0xbc,0xb6,0xda,0x21,0x10,0xff,0xf3,0xd2,
+    0xcd,0x0c,0x13,0xec,0x5f,0x97,0x44,0x17,0xc4,0xa7,0x7e,0x3d,0x64,0x5d,0x19,0x73,
+    0x60,0x81,0x4f,0xdc,0x22,0x2a,0x90,0x88,0x46,0xee,0xb8,0x14,0xde,0x5e,0x0b,0xdb,
+    0xe0,0x32,0x3a,0x0a,0x49,0x06,0x24,0x5c,0xc2,0xd3,0xac,0x62,0x91,0x95,0xe4,0x79,
+    0xe7,0xc8,0x37,0x6d,0x8d,0xd5,0x4e,0xa9,0x6c,0x56,0xf4,0xea,0x65,0x7a,0xae,0x08,
+    0xba,0x78,0x25,0x2e,0x1c,0xa6,0xb4,0xc6,0xe8,0xdd,0x74,0x1f,0x4b,0xbd,0x8b,0x8a,
+    0x70,0x3e,0xb5,0x66,0x48,0x03,0xf6,0x0e,0x61,0x35,0x57,0xb9,0x86,0xc1,0x1d,0x9e,
+    0xe1,0xf8,0x98,0x11,0x69,0xd9,0x8e,0x94,0x9b,0x1e,0x87,0xe9,0xce,0x55,0x28,0xdf,
+    0x8c,0xa1,0x89,0x0d,0xbf,0xe6,0x42,0x68,0x41,0x99,0x2d,0x0f,0xb0,0x54,0xbb,0x16
+)
+_AES_INV_SBOX = [0] * 256
+for _i, _v in enumerate(_AES_SBOX):
+    _AES_INV_SBOX[_v] = _i
+_AES_INV_SBOX = tuple(_AES_INV_SBOX)
+_AES_RCON = (0x01,0x02,0x04,0x08,0x10,0x20,0x40,0x80,0x1b,0x36)
+
+def _aes_xtime(a):
+    return (((a << 1) ^ 0x1b) & 0xff) if (a & 0x80) else ((a << 1) & 0xff)
+
+def _aes_gmul(a, b):
+    p = 0
+    while b:
+        if b & 1:
+            p ^= a
+        a = _aes_xtime(a)
+        b >>= 1
+    return p
+
+_AES_M09 = tuple(_aes_gmul(i, 0x09) for i in range(256))
+_AES_M0B = tuple(_aes_gmul(i, 0x0b) for i in range(256))
+_AES_M0D = tuple(_aes_gmul(i, 0x0d) for i in range(256))
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
+_AES_M0E = tuple(_aes_gmul(i, 0x0e) for i in range(256))
+
+def _aes_expand_key(key):
+    ek = list(key)
+    for i in range(10):
+        t = ek[-4:]
+        t = t[1:] + t[:1]
+        t = [_AES_SBOX[b] for b in t]
+        t[0] ^= _AES_RCON[i]
+        for _j in range(4):
+            t = [t[k] ^ ek[-16+k] for k in range(4)]
+            ek += t
+    return [ek[i:i+16] for i in range(0, 176, 16)]
+
+def _aes_decrypt_block(blk, rk):
+    s = [a ^ b for a, b in zip(blk, rk[10])]
+    for r in range(9, 0, -1):
+        s = [s[0],s[13],s[10],s[7],s[4],s[1],s[14],s[11],s[8],s[5],s[2],s[15],s[12],s[9],s[6],s[3]]
+        s = [_AES_INV_SBOX[b] for b in s]
+        s = [a ^ b for a, b in zip(s, rk[r])]
+        o = [0] * 16
+        for c in range(4):
+            a0, a1, a2, a3 = s[c*4], s[c*4+1], s[c*4+2], s[c*4+3]
+            o[c*4]   = _AES_M0E[a0] ^ _AES_M0B[a1] ^ _AES_M0D[a2] ^ _AES_M09[a3]
+            o[c*4+1] = _AES_M09[a0] ^ _AES_M0E[a1] ^ _AES_M0B[a2] ^ _AES_M0D[a3]
+            o[c*4+2] = _AES_M0D[a0] ^ _AES_M09[a1] ^ _AES_M0E[a2] ^ _AES_M0B[a3]
+            o[c*4+3] = _AES_M0B[a0] ^ _AES_M0D[a1] ^ _AES_M09[a2] ^ _AES_M0E[a3]
+        s = o
+    s = [s[0],s[13],s[10],s[7],s[4],s[1],s[14],s[11],s[8],s[5],s[2],s[15],s[12],s[9],s[6],s[3]]
+    s = [_AES_INV_SBOX[b] for b in s]
+    return bytes(a ^ b for a, b in zip(s, rk[0]))
+
+def _aes_expand_key(key):
+    words = []
+    for i in range(0, len(key), 4):
+        words.append(list(key[i:i + 4]))
+    nk = len(words)
+    total = 4 * (nk + 7)
+    for i in range(nk, total):
+        temp = list(words[i - 1])
+        if i % nk == 0:
+            temp = temp[1:] + temp[:1]
+            temp = [_AES_SBOX[b] for b in temp]
+            temp[0] ^= _AES_RCON[i // nk - 1]
+        elif nk > 6 and i % nk == 4:
+            temp = [_AES_SBOX[b] for b in temp]
+        words.append([
+            temp[0] ^ words[i - nk][0],
+            temp[1] ^ words[i - nk][1],
+            temp[2] ^ words[i - nk][2],
+            temp[3] ^ words[i - nk][3],
+        ])
+    round_keys = []
+    for i in range(0, total, 4):
+        flat = []
+        for word in words[i:i + 4]:
+            flat.extend(word)
+        round_keys.append(flat)
+    return round_keys
+
+
+def _aes_decrypt_block(blk, rk):
+    rounds = len(rk) - 1
+    state = [a ^ b for a, b in zip(blk, rk[rounds])]
+    for r in range(rounds - 1, 0, -1):
+        state = [
+            state[0], state[13], state[10], state[7],
+            state[4], state[1], state[14], state[11],
+            state[8], state[5], state[2], state[15],
+            state[12], state[9], state[6], state[3],
+        ]
+        state = [_AES_INV_SBOX[b] for b in state]
+        state = [a ^ b for a, b in zip(state, rk[r])]
+        out = [0] * 16
+        for c in range(4):
+            a0 = state[c * 4]
+            a1 = state[c * 4 + 1]
+            a2 = state[c * 4 + 2]
+            a3 = state[c * 4 + 3]
+            out[c * 4] = (
+                _AES_M0E[a0] ^ _AES_M0B[a1]
+                ^ _AES_M0D[a2] ^ _AES_M09[a3]
+            )
+            out[c * 4 + 1] = (
+                _AES_M09[a0] ^ _AES_M0E[a1]
+                ^ _AES_M0B[a2] ^ _AES_M0D[a3]
+            )
+            out[c * 4 + 2] = (
+                _AES_M0D[a0] ^ _AES_M09[a1]
+                ^ _AES_M0E[a2] ^ _AES_M0B[a3]
+            )
+            out[c * 4 + 3] = (
+                _AES_M0B[a0] ^ _AES_M0D[a1]
+                ^ _AES_M09[a2] ^ _AES_M0E[a3]
+            )
+        state = out
+    state = [
+        state[0], state[13], state[10], state[7],
+        state[4], state[1], state[14], state[11],
+        state[8], state[5], state[2], state[15],
+        state[12], state[9], state[6], state[3],
+    ]
+    state = [_AES_INV_SBOX[b] for b in state]
+    return bytes(a ^ b for a, b in zip(state, rk[0]))
+
+
+def _aes_cbc_decrypt(key, iv, data):
+    rk = _aes_expand_key(key)
+    out = bytearray()
+    prev = bytes(iv)
+    for i in range(0, len(data) - 15, 16):
+        blk = _aes_decrypt_block(data[i:i + 16], rk)
+        out += bytes(a ^ b for a, b in zip(blk, prev))
+        prev = data[i:i + 16]
+    if not out:
+        return b""
+    pad = out[-1]
+    if 1 <= pad <= 16 and bytes(out[-pad:]) == bytes([pad]) * pad:
+        del out[-pad:]
+    return bytes(out)
+
+
+def _format_remarks(meta):
+    clean = str(meta or "").strip()
+    clean = re.sub(r"[\r\n\t]+", " ", clean).strip()
+    if clean:
+        return "蝴蝶影视 | " + clean
+    return "蝴蝶影视"
+
 
 try:
-    from base.spider import Spider as _BaseSpider
+    from base.spider import Spider as BaseSpider
 except Exception:
-    _BaseSpider = object
-
-try:
-    from concurrent.futures import ThreadPoolExecutor
-except Exception:                                  # noqa: BLE001
-    ThreadPoolExecutor = None
+    class BaseSpider(object):
+        pass
 
 
-# ────────────────────────────── 文法区 ──────────────────────────────
-
-DEFAULT_SOURCES = (
-    "https://missav123.com",
-    "https://missav.ws",
-    "https://missav.live",
-    "https://supjav.com",
-    "https://www.bestjavporn.com",
-)
-DEFAULT_LANG = "en"
-DEFAULT_MIN_HEIGHT = 720
-
-UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
-      "(KHTML, like Gecko) Chrome/124.0.0.0 Safari/537.36")
-
-SEED_CLASSES = (
-    ("new", "最新上架"), ("release", "近期发行"), ("uncensored-leak", "无码流出"),
-    ("english-subtitle", "英文字幕"), ("today-hot", "今日热门"),
-    ("weekly-hot", "本周热门"), ("fc2", "FC2"), ("heyzo", "HEYZO"), ("siro", "SIRO"),
-)
-NAV_SKIP = {"vip", "saved", "playlists", "history", "upload", "contact", "ads",
-            "terms", "ranking", "genres", "actresses", "makers", "labels", "site",
-            "klive", "clive", "login", "register"}
-
-SEARCH_FILTERS = ("individual", "multiple", "jav", "asiaav",
-                  "uncensored-leak", "uncensored", "english-subtitle")
-SEARCH_SORTS = ("released_at", "published_at", "saved",
-                "today_views", "weekly_views", "monthly_views", "views")
-FILTER_LABELS = {"individual": "单体作品", "multiple": "多演员", "jav": "日本AV",
-                 "asiaav": "亚洲AV", "uncensored-leak": "无码流出",
-                 "uncensored": "无码", "english-subtitle": "英文字幕"}
-SORT_LABELS = {"released_at": "发行日期", "published_at": "最近更新", "saved": "收藏数",
-               "today_views": "今日浏览", "weekly_views": "本周浏览",
-               "monthly_views": "本月浏览", "views": "总浏览"}
-
-MAX_PAGES_QUICK = 1
-MAX_PAGES_FULL = 2
-MAX_MERGED = 120
-MAX_PROBES = 10
-SITE_PAGE_LIMIT = 2000
-ALIVE_TTL = 600.0
-
-HINT_4K = re.compile(r"\b(4k|2160p?|uhd)\b|/2160p?/", re.I)
-HINT_1080 = re.compile(r"\b(1080p?|fhd)\b|/1080p?/", re.I)
-HINT_720 = re.compile(r"\b(720p?)\b|/720p?/", re.I)
-RES_RE = re.compile(r"RESOLUTION=\d+x(?P<h>\d+)", re.I)
-
-IMG_TAG_RE = re.compile(r"<img\b[^>]*>", re.I)
-COVER_RE = re.compile(
-    r"https?://[^/\s\"']+/(?P<slug>[A-Za-z0-9][A-Za-z0-9_\-]*?)/cover[^/\s\"']*\.jpe?g", re.I)
-SRC_ATTR_RE = re.compile(r'(?:data-src|data-original|data-lazy-src|src)="(?P<v>[^"]*)"', re.I)
-ALT_ATTR_RE = re.compile(r'alt="(?P<v>[^"]*)"', re.I)
-TITLE_ATTR_RE = re.compile(r'title="(?P<v>[^"]{1,300})"', re.I)
-
-LINK_CARD_RE = re.compile(
-    r'<a\b[^>]*href="(?P<href>[^"]+)"[^>]*>(?P<body>(?:(?!</a>).){0,700}?)</a>', re.S | re.I)
-CODE_RE = re.compile(r"\b([A-Z]{2,12}-\d{2,6})\b", re.I)
-CODE_FULL_RE = re.compile(r"^[A-Z]{2,12}-\d{2,6}$", re.I)
-SLUG_CODE_RE = re.compile(r"(?:^|/)([a-z]{2,12})-(\d{2,6})(?:[/\-?#]|$)", re.I)
-
-VARIANT_RANK = (("uncensored-leak", 0), ("uncensored", 1),
-                ("chinese-subtitle", 2), ("english-subtitle", 3))
-
-NAV_RE = re.compile(
-    r'<a\b[^>]*href="(?:https?://[^/"]+)?/(?P<path>(?:dm\d+/)?[a-z]{2}/[a-z0-9\-]+(?:/[^"?#]+)?)(?:[?#][^"]*)?"[^>]*>(?P<name>[^<]{1,60})</a>',
-    re.I)
-
-H1_RE = re.compile(r"<h1[^>]*>(?P<t>.*?)</h1>", re.S | re.I)
-OG_IMG_RE = re.compile(
-    r'<meta[^>]+(?:property|name)="og:image"[^>]*content="(?P<p>[^"]+)"'
-    r'|<meta[^>]+content="(?P<p2>[^"]+)"[^>]*(?:property|name)="og:image"', re.I)
-OG_TITLE_RE = re.compile(r'property="og:title"[^>]*content="(?P<t>[^"]*)"', re.I)
-DESC_RE = re.compile(r'<meta[^>]+name="description"[^>]*content="(?P<d>[^"]*)"', re.I)
-TIME_RE = re.compile(r'<time[^>]+datetime="(?P<d>\d{4}-\d{2}-\d{2})', re.I)
-DUR_RE = re.compile(r'property="og:video:duration"\s+content="(?P<s>\d+)"', re.I)
-ACT_RE = re.compile(r'href="[^"]*/(?:[a-z]{2}/)?(?:actresses|category/cast)/(?P<n>[^"?#]+)"[^>]*>(?P<t>[^<]{1,80})</a>', re.I)
-GEN_RE = re.compile(r'href="[^"]*/(?:[a-z]{2}/)?(?:genres|tag)/(?P<n>[^"?#]+)"[^>]*>(?P<t>[^<]{1,80})</a>', re.I)
-MAKER_RE = re.compile(r'href="[^"]*/(?:[a-z]{2}/)?(?:makers|category/maker)/(?P<n>[^"?#]+)"[^>]*>(?P<t>[^<]{1,80})</a>', re.I)
-TAG_RE = re.compile(r"<[^>]+>")
-
-UUID_RE = re.compile(
-    r"surrit\.com/(?P<u>[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})", re.I)
-M3U8_RE = re.compile(r'(?P<u>https?://[^\s"\'<>\\]+?\.m3u8(?:\?[^\s"\'<>\\]*)?)', re.I)
-UUID_VARIANTS = (("2160p/video.m3u8", 104), ("playlist.m3u8", 100),
-                 ("1080p/video.m3u8", 96), ("720p/video.m3u8", 88),
-                 ("master.m3u8", 80))
-SERVER_RE = re.compile(r'data-link="(?P<link>[0-9a-zA-Z]+)"[^>]*>(?P<name>[^<]{1,12})<', re.I)
-URLPLAY_RE = re.compile(r"urlPlay.*?(?P<u>https.*?\.m3u8)", re.I)
-SUPJAV_API = "https://lk1.supremejav.com/supjav.php?c="
-URI_ATTR_RE = re.compile(r'URI="([^"]+)"')
-
-
-# ────────────────────────────── 横切关注点 ──────────────────────────────
-
-def retry(times: int = 3, backoff: float = 0.4, jitter: float = 0.3):
-    def deco(fn):
-        def wrapper(*args, **kwargs):
-            last = None
-            for i in range(times):
-                try:
-                    return fn(*args, **kwargs)
-                except Exception as exc:            # noqa: BLE001
-                    last = exc
-                    time.sleep(backoff * (2 ** i) + random.uniform(0, jitter))
-            raise last
-        wrapper.__name__ = fn.__name__
-        return wrapper
-    return deco
-
-
-def memo(ttl: float = 120.0):
-    def deco(fn):
-        store: dict = {}
-
-        def wrapper(self, url, *args, **kwargs):
-            now = time.time()
-            hit = store.get(url)
-            if hit and now - hit[0] < ttl:
-                return hit[1]
-            value = fn(self, url, *args, **kwargs)
-            if len(store) > 400:
-                store.clear()
-            store[url] = (now, value)
-            return value
-        return wrapper
-    return deco
-
-
-def origin_of(url: str) -> str:
-    parts = urlsplit(url)
-    return f"{parts.scheme}://{parts.netloc}" if parts.scheme else ""
-
-
-class Http:
-    __slots__ = ("session",)
-
+class Spider(BaseSpider):
     def __init__(self):
-        session = requests.Session()
-        session.headers.update({
-            "User-Agent": UA,
-            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
-            "Accept-Language": "en-US,en;q=0.9,zh-CN;q=0.8",
-            "sec-ch-ua": '"Chromium";v="124", "Not-A.Brand";v="99"',
-            "sec-ch-ua-mobile": "?0",
-            "sec-ch-ua-platform": '"Windows"',
-            "Upgrade-Insecure-Requests": "1",
-        })
-        self.session = session
+        super(Spider, self).__init__()
+        self.siteUrl = "https://pmfwiual.nfekbhny.cn"
+        self.customHost = ""
+        self._ua = (
+            "Mozilla/5.0 (Linux; Android 14; Pixel 8) "
+            "AppleWebKit/537.36 (KHTML, like Gecko) "
+            "Chrome/120.0.0.0 Mobile Safari/537.36"
+        )
+        self._session = None
+        self._sessionAt = 0
 
-    @memo(ttl=120)
-    @retry(times=3)
-    def get(self, url: str, **kwargs):
-        headers = {"Referer": origin_of(url) + "/"}
-        headers.update(kwargs.pop("headers", {}) or {})
-        resp = self.session.get(url, headers=headers, timeout=kwargs.pop("timeout", 15), **kwargs)
-        resp.encoding = resp.apparent_encoding or "utf-8"
-        return resp
-
-
-# ────────────────────────────── 主体 ──────────────────────────────
-
-class Spider(_BaseSpider):
-
-    def getProxyUrl(self):
-        fn = getattr(self, 'proxyUrl', None)
-        if callable(fn):
+    def init(self, extend=""):
+        options = {}
+        if isinstance(extend, dict):
+            options = extend
+        elif extend:
             try:
-                return fn()
+                parsed = json.loads(extend)
             except Exception:
-                pass
-        return 'http://127.0.0.1:9978/proxy?do=py&siteKey=' + str(getattr(self, 'siteKey', ''))
-    def proxy(self, params):
-        res = self.localProxy(params)
-        if isinstance(res, (list, tuple)):
-            res = list(res)
-            if len(res) > 3 and not res[3]:
-                res = res[:3]
-        return res
-    sources: list = list(DEFAULT_SOURCES)
-    lang: str = DEFAULT_LANG
-    min_height: int = DEFAULT_MIN_HEIGHT
-    proxy_base: str = "http://127.0.0.1:9978/proxy?do=py"
-    default_sort: str = ""
-    default_filter: str = ""
-    http: Http
-    _alive_at: dict
-    _res_cache: dict
+                parsed = {}
+            if isinstance(parsed, dict):
+                options = parsed
+        host = str(options.get("host") or "").strip()
+        if host.startswith("http"):
+            self.customHost = host.rstrip("/")
+            self.siteUrl = self.customHost
+        return None
 
-    # ── 生命周期 ──
+    def destroy(self):
+        self._session = None
+        self._sessionAt = 0
+        return None
 
-    def init(self, extend: str = ""):
-        cfg: dict = {}
-        ext = (extend or "").strip()
-        if ext.startswith("{"):
-            try:
-                cfg = json.loads(ext) or {}
-            except Exception:                      # noqa: BLE001
-                cfg = {}
-
-        raw = cfg.get("sources") or cfg.get("site") or DEFAULT_SOURCES
-        if isinstance(raw, str):
-            raw = [p for p in re.split(r"[\s,]+", raw) if p]
-        sources = []
-        for item in raw:
-            base = self._norm_base(str(item))
-            if base and base not in sources:
-                sources.append(base)
-        self.sources = sources or list(DEFAULT_SOURCES)
-
-        self.lang = str(cfg.get("lang") or DEFAULT_LANG).strip("/")
-        try:
-            self.min_height = int(cfg.get("min_height") or DEFAULT_MIN_HEIGHT)
-        except (TypeError, ValueError):
-            self.min_height = DEFAULT_MIN_HEIGHT
-        self.default_sort = str(cfg.get("sort") or "")
-        self.default_filter = str(cfg.get("filters") or "")
-        self.http = Http()
-        self._alive_at = {}
-        self._res_cache = {}
-        self.proxy_base = self._detect_proxy(cfg.get("proxy"))
-        return self
-
-    @staticmethod
-    def _norm_base(base: str) -> str:
-        base = (base or "").strip().rstrip("/")
-        if not base.startswith("http"):
-            return ""
-        host = urlsplit(base).netloc.lower()
-        if "bestjavporn" in host and not host.startswith("www."):
-            base = base.replace(host, "www." + host, 1)
-        return base
-
-    def _detect_proxy(self, override) -> str:
-        if override:
-            return str(override)
-        try:
-            base = self.getProxyUrl()
-            if base:
-                return base
-        except Exception:                          # noqa: BLE001
-            pass
-        return "http://127.0.0.1:9978/proxy?do=py"
-
-    def getName(self) -> str:
-        return "jav-uhd"
-
-    def isVideoFormat(self, url: str) -> bool:
-        return ".m3u8" in (url or "").lower() or ".mp4" in (url or "").lower()
-
-    def manualVideoCheck(self) -> bool:
+    def manualVideoCheck(self):
         return False
 
-    @property
-    def site(self) -> str:
-        return self.sources[0]
+    def isVideoFormat(self, url):
+        low = str(url or "").lower()
+        if "sample" in low or "preview" in low:
+            return False
+        return (
+            ".m3u8" in low
+            or ".mp4" in low
+            or ".flv" in low
+            or ".mkv" in low
+        )
 
-    # ── 工具 ──
-
-    @staticmethod
-    def _clean(text: str) -> str:
-        return re.sub(r"\s+", " ", unescape(TAG_RE.sub("", text or ""))).strip()
-
-    @staticmethod
-    def _b64(text: str) -> str:
-        return base64.urlsafe_b64encode(text.encode("utf-8")).decode("ascii")
-
-    @staticmethod
-    def _unb64(token: str) -> str:
-        token = (token or "").replace(" ", "+")
-        pad = "=" * (-len(token) % 4)
-        for decoder in (base64.urlsafe_b64decode, base64.b64decode):
-            try:
-                return decoder(token + pad).decode("utf-8", "ignore")
-            except Exception:                      # noqa: BLE001
-                continue
+    def liveContent(self, url=""):
         return ""
 
-    def _proxy(self, target: str, ref: str = "") -> str:
-        sep = "&" if "?" in self.proxy_base else "?"
-        url = f"{self.proxy_base}{sep}url={self._b64(target)}"
-        if ref:
-            url += f"&ref={self._b64(ref)}"
-        return url
+    def action(self, action):
+        return {"msg": "ok"}
 
-    @staticmethod
-    def _clamp(pg) -> int:
+    def _host_pool(self, extra):
+        pool = []
+        seen = {}
+
+        def add(host):
+            value = str(host or "").strip().rstrip("/")
+            if value.startswith("http") and value not in seen:
+                seen[value] = True
+                pool.append(value)
+
+        if self.customHost:
+            add(self.customHost)
+        for host in extra or []:
+            add(host)
+        for host in API_HOSTS:
+            add(host)
+        return pool
+
+    def _dev_id(self):
         try:
-            page = int(pg or 1)
-        except (TypeError, ValueError):
-            page = 1
-        return max(1, min(page, SITE_PAGE_LIMIT))
-
-    @staticmethod
-    def _ext(extend) -> dict:
-        if isinstance(extend, dict):
-            return extend
-        if isinstance(extend, str) and extend.strip().startswith("{"):
-            try:
-                return json.loads(extend) or {}
-            except Exception:                      # noqa: BLE001
-                return {}
-        return {}
-
-    @staticmethod
-    def _kind(base: str) -> str:
-        if "supjav" in base:
-            return "supjav"
-        return "tube" if "bestjavporn" in base else "missav"
-
-    @staticmethod
-    def _host_label(base: str) -> str:
-        return urlsplit(base).netloc.lower().replace("www.", "")
-
-    @staticmethod
-    def _kw(key: str) -> str:
-        raw = unescape(key or "")
-        raw = (raw.replace("\\", " ").replace("＋", "+")
-                  .replace("　", " ").replace("、", "+"))
-        terms = [t.strip() for t in re.split(r"[+\s]+", raw) if t.strip()]
-        return "+".join(terms)
-
-    @staticmethod
-    def _slugify(key: str) -> str:
-        slug = unescape(key or "").strip().lower()
-        return re.sub(r"[^0-9a-z\u4e00-\u9fff]+", "-", slug).strip("-")
-
-    @staticmethod
-    def _is_code(kw: str) -> bool:
-        return bool(CODE_FULL_RE.match((kw or "").strip()))
-
-    # ── 分辨率 ──
-
-    @staticmethod
-    def _hint(text: str) -> int:
-        text = text or ""
-        if HINT_4K.search(text):
-            return 2160
-        if HINT_1080.search(text):
-            return 1080
-        if HINT_720.search(text):
-            return 720
-        return 0
-
-    def _probe_res(self, url: str, ref: str = "") -> int:
-        if url in self._res_cache:
-            return self._res_cache[url]
-        height = 0
+            saved = self.local.get("awtt_devid_v1", "")
+        except Exception:
+            saved = ""
+        if saved:
+            return str(saved)
+        fresh = uuid.uuid4().hex
         try:
-            headers = {"Referer": (ref or origin_of(url)) + "/"}
-            resp = self.http.get(url, headers=headers, timeout=10)
-            if resp.status_code == 200:
-                text = resp.text[:60000]
-                if "#EXTM3U" in text[:2048]:
-                    heights = [int(h) for h in RES_RE.findall(text)]
-                    height = max(heights) if heights else self._hint(url)
-        except Exception:                          # noqa: BLE001
-            height = 0
-        self._res_cache[url] = height
-        return height
+            self.local.set("awtt_devid_v1", fresh)
+        except Exception:
+            pass
+        return fresh
 
-    @staticmethod
-    def _res_label(height: int) -> str:
-        if height >= 2000:
-            return "4K"
-        if height >= 1000:
-            return "1080P"
-        if height >= 700:
-            return "720P"
-        if height:
-            return f"{height}P"
-        return "原画"
+    def _decrypt_data(self, data_b64):
+        clean = re.sub(r"\s+", "", str(data_b64 or ""))
+        blob = base64.b64decode(clean)
+        if len(blob) < 28:
+            raise RuntimeError("响应数据过短")
+        nonce = blob[:12]
+        material = RESPONSE_KEY.encode("utf-8") + nonce
+        half = len(material) // 2
+        seg = hashlib.sha256(material).digest()[8:24]
+        hash_b = hashlib.sha256(material[half:] + seg).digest()
+        hash_c = hashlib.sha256(seg + material[:half]).digest()
+        key = hash_c[0:8] + hash_b[8:24] + hash_c[24:32]
+        iv = hash_b[0:4] + hash_c[12:20] + hash_b[28:32]
+        plain = _aes_cbc_decrypt(key, iv, blob[12:])
+        return json.loads(plain.decode("utf-8"))
 
-    # ── 番号 ──
+    def _raw_envelope(self, host, method, path, body, token):
+        headers = {
+            "Accept": "application/json",
+            "User-Agent": self._ua,
+        }
+        if token:
+            headers["Authorization"] = token
+        options = {
+            "headers": headers,
+            "timeout": 8000,
+        }
+        if method == "POST":
+            headers["Content-Type"] = "application/json"
+            options["method"] = "POST"
+            options["body"] = json.dumps(
+                body or {},
+                ensure_ascii=False,
+            )
+        resp = self.net.req(host + "/api/app" + path, options)
+        if resp.get("error"):
+            raise RuntimeError(str(resp.get("error")))
+        code = resp.get("code", 0)
+        if not 200 <= code < 300:
+            raise RuntimeError("HTTP %s" % code)
+        content = resp.get("content", "")
+        if isinstance(content, bytes):
+            content = content.decode("utf-8")
+        env = json.loads(content)
+        if not isinstance(env, dict):
+            raise RuntimeError("响应格式异常")
+        return env
 
-    @staticmethod
-    def _code(text: str) -> str:
-        text = text or ""
-        found = CODE_RE.search(text)
-        if found:
-            return found.group(1).upper()
-        found = SLUG_CODE_RE.search("/" + text.lower())
-        if found:
-            return f"{found.group(1)}-{found.group(2)}".upper()
-        return ""
+    def _envelope_data(self, env):
+        data = env.get("data")
+        if data is None:
+            return None
+        if isinstance(data, str):
+            if not data:
+                return None
+            return self._decrypt_data(data)
+        return data
 
-    @staticmethod
-    def _rank(slug: str) -> int:
-        for suffix, rank in VARIANT_RANK:
-            if slug.endswith(suffix):
-                return rank
-        return 9
+    def _login_on_host(self, host, dev_id):
+        env = self._raw_envelope(
+            host,
+            "POST",
+            "/mine/login",
+            {"devId": dev_id},
+            "",
+        )
+        if env.get("code") != 200:
+            raise RuntimeError("登录失败 code=%s" % env.get("code"))
+        data = self._envelope_data(env)
+        if not isinstance(data, dict) or not data.get("token"):
+            raise RuntimeError("登录未返回 token")
+        return str(data.get("token"))
 
-    @staticmethod
-    def _relevance(variant: dict, kw: str, tokens: list) -> int:
-        text = f"{variant['code']} {variant['title']} {variant['slug']}".lower()
-        low = kw.lower()
-        score = 0
-        if variant["code"] and variant["code"].lower() == low:
-            score += 300
-        if low and low in text:
-            score += 120
-        for token in tokens:
-            if len(token) > 1 and token.lower() in text:
-                score += 40
-        return score
-
-    # ── 卡片 ──
-
-    def _cards(self, html: str, base: str):
-        seen: set = set()
-        for tag in IMG_TAG_RE.finditer(html):
-            raw = tag.group(0)
-            src = SRC_ATTR_RE.search(raw)
-            cover = COVER_RE.search(src.group("v") if src else "") or COVER_RE.search(raw)
-            if not cover:
-                continue
-            slug = cover.group("slug").lower()
-            if slug in seen:
-                continue
-            alt = ALT_ATTR_RE.search(raw)
-            seen.add(slug)
-            yield self._variant(base, slug, self._clean(alt.group("v")) if alt else "",
-                                f"https://fourhoi.com/{slug}/cover-t.jpg",
-                                f"{base}/{self.lang}/{slug}")
-
-    def _cards_links(self, html: str, base: str):
-        seen: set = set()
-        for match in LINK_CARD_RE.finditer(html):
-            body = match.group("body")
-            if "<img" not in body.lower():
-                continue
-            href = match.group("href")
-            if href.startswith("#") or href.startswith("javascript"):
-                continue
-            title_m = TITLE_ATTR_RE.search(match.group(0)) or ALT_ATTR_RE.search(body)
-            title = self._clean(title_m.group("v")) if title_m else self._clean(body)
-            slug = urlsplit(href).path.rstrip("/").rsplit("/", 1)[-1].lower()
-            if not slug or slug in seen:
-                continue
-            code = self._code(title) or self._code(slug)
-            if not code:
-                continue
-            seen.add(slug)
-            img = SRC_ATTR_RE.search(body)
-            yield self._variant(base, slug, title, img.group("v") if img else "",
-                                urljoin(base + "/", href.lstrip("/")))
-
-    def _variant(self, base: str, slug: str, title: str, pic: str, url: str) -> dict:
-        code = self._code(slug) or self._code(title) or slug.upper()
-        return {"base": base, "slug": slug, "url": url,
-                "title": title or slug.upper(),
-                "pic": pic or f"https://fourhoi.com/{slug}/cover-t.jpg",
-                "code": code, "servers": [],
-                "hint": self._hint(f"{slug} {title}"),
-                "rank": self._rank(slug)}
-
-    def _alive(self, base: str) -> bool:
-        now = time.time()
-        stamp = self._alive_at.get(base)
-        if stamp and now - stamp[0] < ALIVE_TTL:
-            return stamp[1]
-        ok = True
+    def _domain_info(self, host):
+        info = {
+            "vidCdn": FALLBACK_VID_CDN,
+            "vidHosts": [FALLBACK_VID_CDN],
+            "imgCdn": FALLBACK_IMG_CDN,
+            "apiHosts": [],
+            "imgHosts": [FALLBACK_IMG_CDN],
+        }
         try:
-            resp = self.http.get(base + "/", timeout=10)
-            if resp.status_code in (403, 404, 410):
-                ok = False
-            elif resp.status_code == 200 and not resp.text.strip():
-                ok = False
-        except Exception:                          # noqa: BLE001
-            ok = True
-        self._alive_at[base] = (now, ok)
-        return ok
-
-    # ── 首页 / 分类 ──
-
-    def _nav_classes(self, html: str):
-        seen: set = set()
-        for match in NAV_RE.finditer(html):
-            path = match.group("path").strip("/")
-            if path.rsplit("/", 1)[-1].lower() in NAV_SKIP or path in seen:
-                continue
-            name = self._clean(match.group("name"))
-            if not name:
-                continue
-            seen.add(path)
-            yield {"type_id": path, "type_name": name}
-
-    def _query(self, page: int, ext: dict) -> str:
-        parts = [f"page={page}"]
-        sort = (ext or {}).get("sort") or self.default_sort
-        if sort in SEARCH_SORTS:
-            parts.append(f"sort={sort}")
-        filt = (ext or {}).get("filters") or self.default_filter
-        if filt in SEARCH_FILTERS:
-            parts.append(f"filters={filt}")
-        return "&".join(parts)
-
-    def _cat_url(self, tid: str, pg: int, ext: dict = None) -> str:
-        tid = (tid or "new").strip("/")
-        base = f"{self.site}/{tid}" if "/" in tid else f"{self.site}/{self.lang}/{tid}"
-        return f"{base}?{self._query(pg, ext or {})}"
-
-    def homeContent(self, filter=None) -> dict:
-        try:
-            html = self.http.get(f"{self.site}/{self.lang}").text
-        except Exception:                          # noqa: BLE001
-            html = ""
-        classes = list(self._nav_classes(html))[:48]
-        if not classes:
-            classes = [{"type_id": k, "type_name": v} for k, v in SEED_CLASSES]
-        filters = {c["type_id"]: [
-            {"key": "sort", "name": "排序",
-             "value": [{"v": k, "n": SORT_LABELS[k]} for k in SEARCH_SORTS]},
-            {"key": "filters", "name": "筛选",
-             "value": [{"v": k, "n": FILTER_LABELS[k]} for k in SEARCH_FILTERS]},
-        ] for c in classes}
-        return {"class": classes, "filters": filters}
-
-    def homeVideoContent(self) -> dict:
-        try:
-            html = self.http.get(f"{self.site}/{self.lang}").text
-        except Exception:                          # noqa: BLE001
-            return {"list": []}
-        return {"list": [self._public(v) for v in self._cards(html, self.site)]}
-
-    def categoryContent(self, tid: str, pg: str, filter=None, extend=None) -> dict:
-        page = self._clamp(pg)
-        url = self._cat_url(tid, page, self._ext(extend))
-        try:
-            html = self.http.get(url).text
-        except Exception:                          # noqa: BLE001
-            return {"list": [], "page": page, "pagecount": page, "limit": 20, "total": 0}
-        items = list(self._cards(html, self.site))
-        return {"list": [self._public(v) for v in items], "page": page,
-                "pagecount": 9999 if items else page,
-                "limit": len(items) or 20, "total": 999999}
-
-    # ── 搜索 URL：三种模式 ──
-
-    def _search_urls(self, base: str, kw: str, page: int, ext: dict, mode: str = "kw"):
-        q = self._query(page, ext)
-        enc = quote(kw, safe="")
-        spaced = quote(kw.replace("+", " "), safe="")
-        slug = self._slugify(kw.replace("+", " "))
-        kind = self._kind(base)
-
-        if mode == "browse":
-            if kind == "supjav":
-                yield 100, f"{base}/popular" if page == 1 else f"{base}/page/{page}"
-            elif kind == "tube":
-                yield 100, f"{base}/" if page == 1 else f"{base}/page/{page}/"
-            else:
-                yield 100, f"{base}/{self.lang}/new?{q}"
-            return
-
-        if mode == "route" and slug:
-            if kind == "supjav":
-                yield 100, f"{base}/tag/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 90, f"{base}/category/cast/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 80, f"{base}/category/maker/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 70, f"{base}/category/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 60, f"{base}/tag/4k" if page == 1 else f"{base}/page/{page}"
-            elif kind == "missav":
-                yield 100, f"{base}/{self.lang}/actresses/{spaced}?{q}"
-                yield 90, f"{base}/{self.lang}/genres/{spaced}?{q}"
-                yield 80, f"{base}/{self.lang}/makers/{spaced}?{q}"
-                yield 70, f"{base}/{self.lang}/labels/{spaced}?{q}"
-                yield 60, f"{base}/{self.lang}/search/{enc}?{q}"
-            else:
-                yield 100, f"{base}/?s={spaced}&paged={page}"
-            return
-
-        # mode == "kw"
-        if kind == "supjav":
-            yield 100, (f"{base}/?s={spaced}" if page == 1 else f"{base}/page/{page}?s={spaced}")
-            if slug:
-                yield 88, f"{base}/tag/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 78, f"{base}/category/cast/{slug}" if page == 1 else f"{base}/page/{page}"
-                yield 68, f"{base}/category/maker/{slug}" if page == 1 else f"{base}/page/{page}"
-            return
-
-        if kind == "tube":
-            yield 100, (f"{base}/search/{spaced}/" if page == 1
-                        else f"{base}/search/{spaced}/page/{page}/")
-            yield 80, f"{base}/search/{spaced}/?{q}"
-            yield 60, f"{base}/?s={spaced}&paged={page}"
-            return
-
-        yield 100, f"{base}/{self.lang}/search/{enc}?{q}"
-        if self.default_sort or self.default_filter:
-            yield 92, f"{base}/{self.lang}/search/{enc}?page={page}"
-        yield 84, f"{base}/{self.lang}/search/{enc}"
-        yield 76, f"{base}/{self.lang}/search/{spaced}?{q}"
-        yield 64, f"{base}/search/{enc}?{q}"
-        yield 56, f"{base}/{self.lang}/legacy?keyword={enc}&{q}"
-
-    def _search_source(self, base: str, kw: str, page: int, ext: dict,
-                       mode: str = "kw"):
-        if not self._alive(base):
-            return base, []
-        tried: set = set()
-        for _, url in sorted(self._search_urls(base, kw, page, ext, mode),
-                             key=lambda p: -p[0]):
-            if url in tried:
-                continue
-            tried.add(url)
-            try:
-                html = self.http.get(url).text
-            except Exception:                      # noqa: BLE001
-                continue
-            items = list(self._cards(html, base)) or list(self._cards_links(html, base))
-            if items:
-                return base, items
-        return base, []
-
-    def _stage(self, kw: str, page: int, ext: dict, mode: str, span: int):
-        tasks = [(base, page + off) for off in range(span) for base in self.sources]
-
-        def run(task):
-            base, p = task
-            try:
-                return self._search_source(base, kw, p, ext, mode)
-            except Exception:                      # noqa: BLE001
-                return base, []
-
-        if ThreadPoolExecutor and len(tasks) > 1:
-            try:
-                with ThreadPoolExecutor(max_workers=min(10, len(tasks))) as pool:
-                    return list(pool.map(run, tasks))
-            except Exception:                      # noqa: BLE001
-                return [run(t) for t in tasks]
-        return [run(t) for t in tasks]
-
-    def searchContent(self, key: str, quick: bool = False, pg: str = "1",
-                      extend=None) -> dict:
-        kw = self._kw(key)
-        page = self._clamp(pg)
-        if not kw:
-            return {"list": [], "page": page, "pagecount": page, "limit": 20, "total": 0}
-
-        ext = self._ext(extend)
-        span = MAX_PAGES_QUICK if quick else MAX_PAGES_FULL
-        tokens = [t for t in kw.split("+") if t]
-
-        # 三级阶梯：关键词 → 路由 → 榜单兜底
-        stream: list = []
-        for mode in ("kw", "route", "browse"):
-            results = self._stage(kw, page, ext, mode, span if mode != "browse" else 1)
-            for base, items in results:
-                for item in items:
-                    item["_rel"] = self._relevance(item, kw, tokens)
-                    item["_mode"] = mode
-                stream.extend(items)
-            if stream:
-                break
-
-        if not stream:
-            return {"list": [], "page": page, "pagecount": page, "limit": 20, "total": 0}
-
-        # 番号同一性合并
-        groups: dict = {}
-        order: list = []
-        for variant in stream:
-            code = variant["code"]
-            if code not in groups:
-                groups[code] = []
-                order.append(code)
-            key = (variant["base"], variant["slug"])
-            if all((v["base"], v["slug"]) != key for v in groups[code]):
-                groups[code].append(variant)
-
-        def top_rel(code):
-            return max(v["_rel"] for v in groups[code])
-
-        def top_hint(code):
-            return max(v["hint"] for v in groups[code])
-
-        positives = [c for c in order if top_rel(c) > 0]
-        pool = positives or order
-        pool.sort(key=lambda c: (-top_rel(c), -top_hint(c),
-                                 min(v["rank"] for v in groups[c])))
-
-        merged = []
-        for code in pool[:MAX_MERGED]:
-            variants = sorted(groups[code], key=lambda v: (-v["hint"], v["rank"]))
-            head = variants[0]
-            best = max(v["hint"] for v in variants) or 0
-            hosts = len({v["base"] for v in variants})
-            remarks = f"{code} · {self._res_label(best)}" if best else code
-            if hosts > 1:
-                remarks += f" · {hosts}源"
-            merged.append({
-                "vod_id": self._pack(head["url"], variants),
-                "vod_name": head["title"],
-                "vod_pic": head["pic"],
-                "vod_remarks": remarks,
-            })
-
-        return {"list": merged, "page": page, "pagecount": 9999,
-                "limit": len(merged), "total": len(merged)}
-
-    # ── 打包 / 解包 ──
-
-    def _pack(self, url: str, variants: list) -> str:
-        payload = [{k: v[k] for k in ("base", "slug", "url", "title", "servers", "rank")}
-                   for v in variants]
-        return f"{url}|{self._b64(json.dumps(payload, ensure_ascii=False))}"
-
-    @staticmethod
-    def _unpack(raw: str):
-        raw = (raw or "").strip()
-        if "|" not in raw:
-            return raw, []
-        url, token = raw.split("|", 1)
-        try:
-            pad = "=" * (-len(token) % 4)
-            payload = json.loads(base64.urlsafe_b64decode(token + pad).decode("utf-8"))
-            return url, payload if isinstance(payload, list) else []
-        except Exception:                          # noqa: BLE001
-            return raw, []
-
-    @staticmethod
-    def _public(variant: dict) -> dict:
-        return {"vod_id": variant["url"], "vod_name": variant["title"],
-                "vod_pic": variant["pic"], "vod_remarks": variant["code"]}
-
-    # ── 详情 ──
-
-    def _servers(self, html: str) -> list:
-        return [{"name": self._clean(m.group("name")) or "SRV", "link": m.group("link")}
-                for m in SERVER_RE.finditer(html)]
-
-    def detailContent(self, ids) -> dict:
-        raw = ids[0] if isinstance(ids, (list, tuple)) else ids
-        page, variants = self._unpack(raw)
-        html = self.http.get(page).text
-
-        head = H1_RE.search(html)
-        name = self._clean(head.group("t")) if head else ""
-        if not name:
-            og = OG_TITLE_RE.search(html)
-            name = self._clean(og.group("t")) if og else ""
-        if not name:
-            name = urlsplit(page).path.rstrip("/").rsplit("/", 1)[-1].upper()
-
-        pic_m = OG_IMG_RE.search(html)
-        pic = (pic_m.group("p") or pic_m.group("p2") or "") if pic_m else ""
-        desc_m = DESC_RE.search(html)
-        desc = self._clean(desc_m.group("d")) if desc_m else ""
-
-        actresses = [self._clean(m.group("t")) for m in ACT_RE.finditer(html)][:12]
-        genres = [self._clean(m.group("t")) for m in GEN_RE.finditer(html)][:12]
-        makers = [self._clean(m.group("t")) for m in MAKER_RE.finditer(html)][:6]
-
-        date_m = TIME_RE.search(html)
-        date = date_m.group("d") if date_m else ""
-        dur_m = DUR_RE.search(html)
-        duration = ""
-        if dur_m:
-            total = int(dur_m.group("s"))
-            duration = f"{total // 3600}:{total % 3600 // 60:02d}:{total % 60:02d}"
-
-        if not variants:
-            base = origin_of(page)
-            variants = [{"base": base,
-                         "slug": urlsplit(page).path.rstrip("/").rsplit("/", 1)[-1],
-                         "url": page, "title": name, "servers": [], "rank": 9}]
-
-        probes = 0
-        for variant in variants:
-            if self._kind(variant["base"]) == "supjav" and not variant.get("servers"):
-                try:
-                    variant["servers"] = self._servers(self.http.get(variant["url"]).text)
-                except Exception:                  # noqa: BLE001
-                    variant["servers"] = []
-            if probes < MAX_PROBES:
-                probes += 1
-                variant["height"] = self._probe_res(variant["url"], variant["base"])
-            else:
-                variant["height"] = variant.get("hint") or 0
-
-        ceiling = max([v.get("height") or 0 for v in variants] + [0])
-
-        by_host: dict = {}
-        for variant in variants:
-            by_host.setdefault(variant["base"], []).append(variant)
-
-        froms, urls = [], []
-        for base, group in by_host.items():
-            group.sort(key=lambda v: (-(v.get("height") or 0), v["rank"]))
-            episodes = []
-            for variant in group:
-                height = variant.get("height") or 0
-                if ceiling >= self.min_height and height and height < self.min_height:
+            env = self._raw_envelope(
+                host,
+                "GET",
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
+                "/ping/domain",
+                None,
+                "",
+            )
+            if env.get("code") != 200:
+                return info
+            data = self._envelope_data(env)
+            if not isinstance(data, dict):
+                return info
+            vid_candidates = []
+            img_candidates = []
+            for row in data.get("source") or []:
+                if not isinstance(row, dict):
                     continue
-                label = self._res_label(height)
-                if variant.get("servers"):
-                    for server in variant["servers"][:4]:
-                        episodes.append(f"{label}·{server['name']}${variant['url']}|sv={server['link']}")
+                domain = str(row.get("domain") or "").rstrip("/")
+                if not domain.startswith("http"):
+                    continue
+                if row.get("isActive") is False:
+                    continue
+                if row.get("type") == "VID":
+                    vid_candidates.append(domain)
+                if row.get("type") == "IMAGE":
+                    img_candidates.append(domain)
+                    if domain not in info["imgHosts"]:
+                        info["imgHosts"].append(domain)
+            ordered_vid = []
+            if FALLBACK_VID_CDN in vid_candidates:
+                ordered_vid.append(FALLBACK_VID_CDN)
+            for domain in vid_candidates:
+                if domain not in ordered_vid and "cloudfront" not in domain:
+                    ordered_vid.append(domain)
+            for domain in vid_candidates:
+                if domain not in ordered_vid:
+                    ordered_vid.append(domain)
+            if FALLBACK_VID_CDN not in ordered_vid:
+                ordered_vid.append(FALLBACK_VID_CDN)
+            info["vidHosts"] = ordered_vid
+            info["vidCdn"] = ordered_vid[0]
+            if img_candidates:
+                if FALLBACK_IMG_CDN in img_candidates:
+                    info["imgCdn"] = FALLBACK_IMG_CDN
                 else:
-                    episodes.append(f"{label}${variant['url']}")
-            if not episodes:
-                continue
-            best = max((v.get("height") or 0) for v in group)
-            froms.append(f"{self._host_label(base)}[{self._res_label(best)}]")
-            urls.append("#".join(episodes))
+                    info["imgCdn"] = img_candidates[0]
+            for domain in data.get("domain") or []:
+                value = str(domain or "").rstrip("/")
+                if value.startswith("http"):
+                    info["apiHosts"].append(value)
+        except Exception:
+            return info
+        return info
 
-        if not froms:
-            froms, urls = ["默认"], [f"原画${page}"]
-
-        return {"list": [{
-            "vod_id": raw,
-            "vod_name": name,
-            "vod_pic": pic or (variants[0].get("pic") or ""),
-            "vod_content": desc or name,
-            "vod_year": date[:4],
-            "vod_area": "日本",
-            "vod_actor": " / ".join(dict.fromkeys(actresses)),
-            "vod_director": " / ".join(dict.fromkeys(makers or genres)),
-            "vod_remarks": duration or date,
-            "vod_play_from": "$$$".join(froms),
-            "vod_play_url": "$$$".join(urls),
-        }]}
-
-    # ── 播放 ──
-
-    def _supjav_link(self, page: str, server_link: str) -> str | None:
-        tvid = server_link[::-1]
-        try:
-            resp = self.http.get(SUPJAV_API + quote(tvid, safe=""),
-                                 headers={"Referer": origin_of(page) + "/"}, timeout=12)
-        except Exception:                          # noqa: BLE001
-            return None
-        found = URLPLAY_RE.search(resp.text)
-        return found.group("u") if found else None
-
-    def _hypotheses(self, html: str, page: str):
-        flat = html.replace("\\/", "/")
-        for match in M3U8_RE.finditer(flat):
-            yield 105, urljoin(page, match.group("u"))
-        seen = set()
-        for match in UUID_RE.finditer(flat):
-            uid = match.group("u").lower()
-            if uid in seen:
-                continue
-            seen.add(uid)
-            for tail, score in UUID_VARIANTS:
-                yield score, f"https://surrit.com/{uid}/{tail}"
-
-    def _probe(self, url: str, ref: str = "") -> str | None:
-        try:
-            headers = {"Referer": (ref or origin_of(url)) + "/"}
-            resp = self.http.get(url, headers=headers, timeout=10)
-        except Exception:                          # noqa: BLE001
-            return None
-        if resp.status_code != 200:
-            return None
-        return resp.text if "#EXTM3U" in resp.text[:2048] else None
-
-    def _best_variant(self, master: str, base: str, ref: str):
-        entries = [(int(m.group("h")), m.group("u").strip()) for m in
-                   re.finditer(r"RESOLUTION=\d+x(?P<h>\d+)[^\n]*\n(?P<u>[^\n#]+)", master, re.I)]
-        if not entries:
-            return None, 0
-        entries.sort(reverse=True)
-        for height, uri in entries:
-            candidate = urljoin(base, uri)
-            if self._probe(candidate, ref):
-                return candidate, height
-        return None, 0
-
-    def _resolve_play(self, page: str, server_link: str = ""):
-        ref = origin_of(page)
-        if server_link:
-            link = self._supjav_link(page, server_link)
-            if link and self._probe(link, ref):
-                return link, self._probe_res(link, ref)
-            return (link, 0) if link else (None, 0)
-
-        html = self.http.get(page).text
-        ranked = sorted(self._hypotheses(html, page), key=lambda p: -p[0])
-        tried: set = set()
-        for _, candidate in ranked:
-            if candidate in tried:
-                continue
-            tried.add(candidate)
-            text = self._probe(candidate, ref)
-            if not text:
-                if len(tried) >= 10:
-                    break
-                continue
-            if "RESOLUTION=" in text:
-                better, height = self._best_variant(text, candidate, ref)
-                if better:
-                    return better, height
-            return candidate, self._probe_res(candidate, ref)
-        return None, 0
-
-    def playerContent(self, flag: str, id: str, vipFlags=None) -> dict:
-        page, _ = self._unpack(id or "")
-        if not page.startswith("http"):
-            page = f"{self.site}/{self.lang}/{page.lstrip('/')}"
-        server_link = ""
-        if "|sv=" in page:
-            page, server_link = page.split("|sv=", 1)
-        ref = origin_of(page)
-
-        m3u8, height = self._resolve_play(page, server_link)
-        if not m3u8:
-            return {"parse": 1, "playUrl": "", "url": page, "jx": 1,
-                    "header": {"User-Agent": UA, "Referer": ref + "/"}}
-        return {"parse": 0, "playUrl": "", "url": self._proxy(m3u8, ref), "jx": 0,
-                "header": {"User-Agent": UA, "Referer": ref + "/", "Origin": ref,
-                           "X-Res": str(height)}}
-
-    # ── 代理 ──
-
-    def _link(self, uri: str, base: str, ref: str) -> str:
-        absolute = urljoin(base, uri)
-        if ".m3u8" in urlsplit(absolute).path.lower():
-            return self._proxy(absolute, ref)
-        return absolute
-
-    def _rewrite(self, body: str, base: str, ref: str) -> str:
-        out = []
-        for line in body.splitlines():
-            stripped = line.strip()
-            if not stripped:
-                out.append(line)
-                continue
-            if stripped.startswith("#"):
-                out.append(URI_ATTR_RE.sub(
-                    lambda m: f'URI="{self._link(m.group(1), base, ref)}"', line))
-                continue
-            out.append(self._link(stripped, base, ref))
-        return "\n".join(out)
-
-    def localProxy(self, param):
-        target = self._unb64(param.get("url") or "")
-        ref = self._unb64(param.get("ref") or "") or origin_of(target)
-        if not target.startswith("http"):
-            return [404, "text/plain; charset=utf-8", "bad target", {}]
-        headers = {"User-Agent": UA, "Referer": ref + "/", "Origin": ref}
-        try:
-            resp = self.http.get(target, headers=headers)
-        except Exception as exc:                   # noqa: BLE001
-            return [502, "text/plain; charset=utf-8", repr(exc), headers]
-        body = resp.text
-        if "#EXTM3U" not in body[:2048]:
-            return [200, resp.headers.get("Content-Type", "application/octet-stream"), body, headers]
-        return [200, "application/vnd.apple.mpegurl", self._rewrite(body, target, ref), headers]
-
-    # ── 自检 ──
-
-    def selftest(self) -> int:
-        report = []
-
-        def step(name, fn):
-            start = time.perf_counter()
+    def _fresh_session(self, preferred):
+        dev_id = self._dev_id()
+        pool = self._host_pool(
+            [preferred] if preferred else []
+        )
+        last_error = None
+        for host in pool:
             try:
-                value = fn()
-                ok, note = bool(value), ""
-            except Exception as exc:               # noqa: BLE001
-                value, ok, note = None, False, repr(exc)
-            report.append((name, ok))
-            print(f"  [{'PASS' if ok else 'FAIL'}] {name:<16}"
-                  f"{int((time.perf_counter() - start) * 1000):>6}ms  {note}")
-            return value if ok else None
+                token = self._login_on_host(host, dev_id)
+                info = self._domain_info(host)
+                return {
+                    "token": token,
+                    "apiHost": host,
+                    "vidCdn": info["vidCdn"],
+                    "vidHosts": info["vidHosts"],
+                    "imgCdn": info["imgCdn"],
+                    "apiHosts": info["apiHosts"],
+                    "imgHosts": info["imgHosts"],
+                }
+            except Exception as error:
+                last_error = error
+        raise RuntimeError(
+            "接口连接失败：%s" % (
+                str(last_error) if last_error else "无可用节点"
+            )
+        )
 
-        print(f"\n自检 · {len(self.sources)} 源 · 最低 {self.min_height}P\n" + "-" * 68)
-        for base in self.sources:
-            print(f"  {self._kind(base):<7} {base}")
-
-        home = step("home", lambda: self.homeContent(True))
-        classes = (home or {}).get("class") or []
-        tid = classes[0]["type_id"] if classes else "new"
-        listing = step("category", lambda: self.categoryContent(tid, "1"))
-        first = (listing or {}).get("list") or []
-        if not first:
-            first = (self.homeVideoContent() or {}).get("list") or []
-        if not first:
-            print("\n结果：FAIL（无条目）")
-            return 1
-        target = first[0]["vod_id"]
-        print(f"  取样：{first[0]['vod_name'][:54]}")
-
-        code = (self._code(urlsplit(target).path.rsplit("/", 1)[-1]) or "ssis-001")
-        for label, term in (("番号", code), ("演员", "Aoi Tsukasa"), ("标签", "Breasts")):
-            found = step(f"search:{label}", lambda t=term: self.searchContent(t, False, "1"))
-            items = (found or {}).get("list") or []
-            print(f"    「{term}」→ {len(items)} 条"
-                  + ("　" + "、".join(i["vod_remarks"] for i in items[:3]) if items else ""))
-
-        step("detail", lambda: self.detailContent([target]))
-        play = step("player", lambda: self.playerContent("", target, []))
-        if not play:
-            print("\n结果：FAIL（播放源解析失败）")
-            return 1
-        if play.get("url", "").find("url=") > 0:
-            m3u8 = self._unb64(play["url"].split("url=", 1)[-1].split("&")[0])
-            print(f"  命中：{m3u8[:88]}  ({play['header'].get('X-Res')}P)")
-            step("probe", lambda: self._probe(m3u8))
-
-            def check():
-                code_, _, body, _ = self.localProxy({"url": self._b64(m3u8)})
-                if code_ != 200 or "#EXTM3U" not in body:
-                    return False
-                lines = [ln for ln in body.splitlines() if ln.strip() and not ln.startswith("#")]
-                return bool(lines) and all(ln.startswith("http") for ln in lines)
-
-            step("rewrite", check)
+    def _ensure_session(self, force, preferred):
+        now = time.time()
+        if (
+            not force
+            and self._session
+            and now - self._sessionAt < 1800
+        ):
+            return self._session
+        cache_key = "awtt_session_v1_" + (
+            self.customHost or "default"
+        )
+        if force:
+            try:
+                self.net.clearCache(cache_key)
+            except Exception:
+                pass
+            session = self._fresh_session(preferred)
         else:
-            print("  嵌入播放，跳过直链校验")
+            try:
+                session = self.net.cached(
+                    cache_key,
+                    {
+                        "ttl": 1800000,
+                        "stale": False,
+                    },
+                    lambda: self._fresh_session(preferred),
+                )
+            except Exception:
+                session = self._fresh_session(preferred)
+        if not isinstance(session, dict) or not session.get("token"):
+            session = self._fresh_session(preferred)
+        self._session = session
+        self._sessionAt = now
+        return session
 
-        passed = sum(1 for _, ok in report if ok)
-        print("-" * 68)
-        print(f"结果：{passed}/{len(report)} 通过 · "
-              f"{'链路可用' if passed == len(report) else '存在断点'}")
-        return 0 if passed == len(report) else 1
+    def _api_call(self, method, path, body, need_token):
+        session = self._ensure_session(False, "")
+        pool = self._host_pool(
+            [session.get("apiHost")]
+            + list(session.get("apiHosts") or [])
+        )
+        last_error = None
+        relogin_tried = False
+        index = 0
+        while index < len(pool):
+            host = pool[index]
+            index += 1
+            try:
+                env = self._raw_envelope(
+                    host,
+                    method,
+                    path,
+                    body,
+                    session.get("token") if need_token else "",
+                )
+                if env.get("code") == 200:
+                    return {
+                        "data": self._envelope_data(env),
+                        "session": session,
+                        "host": host,
+                    }
+                if (
+                    env.get("code") in (5005, 5009)
+                    and need_token
+                    and not relogin_tried
+                ):
+                    relogin_tried = True
+                    session = self._ensure_session(True, host)
+                    pool = self._host_pool(
+                        [session.get("apiHost")]
+                        + list(session.get("apiHosts") or [])
+                    )
+                    index = 0
+                    continue
+                raise RuntimeError(
+                    "接口 code=%s %s" % (
+                        env.get("code"),
+                        str(env.get("msg") or ""),
+                    )
+                )
+            except RuntimeError as error:
+                if str(error).startswith("接口 code="):
+                    raise
+                last_error = error
+            except Exception as error:
+                last_error = error
+        raise RuntimeError(
+            "接口请求失败：%s" % (
+                str(last_error) if last_error else "无可用节点"
+            )
+        )
 
+    def _blocked_text(self, text):
+        value = str(text or "")
+        if not value:
+            return False
+        words = [
+            "萝莉",
+            "萝",
+            "幼女",
+            "幼童",
+            "幼儿",
+            "幼",
+            "童",
+            "未成年",
+            "未满十八",
+            "未满18",
+            "十八岁以下",
+            "18岁以下",
+            "少女",
+            "学生",
+            "初中",
+            "高中",
+            "小学",
+            "校园",
+            "校服",
+            "洛丽塔",
+            "嫩妹",
+            "女童",
+            "男童",
+            "儿童",
+            "孩童",
+            "小女孩",
+            "小男孩",
+            "loli",
+            "lolita",
+            "child",
+            "minor",
+            "underage",
+            "schoolgirl",
+        ]
+        lower = value.lower()
+        for word in words:
+            if word in lower:
+                return True
+        if re.search(r"(^|[^a-z])jk([^a-z]|$)", lower):
+            return True
+        age_match = re.search(
+            r"(^|[^0-9])([0-9]{1,2})\s*岁",
+            value,
+        )
+        if age_match and int(age_match.group(2)) < 18:
+            return True
+        return False
 
-if __name__ == "__main__":
-    import sys
+    def _tag_names(self, video):
+        names = []
+        tags = video.get("tags") if isinstance(video, dict) else None
+        if isinstance(tags, list):
+            for tag in tags:
+                if isinstance(tag, dict) and tag.get("name"):
+                    names.append(str(tag.get("name")))
+        return names
 
-    sys.exit(Spider().init("").selftest())
+    def _module_names(self, video):
+        names = []
+        info = None
+        if isinstance(video, dict):
+            info = video.get("module") or video.get("moduleInfo")
+        if isinstance(info, dict):
+            if info.get("moduleName"):
+                names.append(str(info.get("moduleName")))
+            if info.get("subModuleName"):
+                names.append(str(info.get("subModuleName")))
+        return names
+
+    def _blocked_video(self, video):
+        if not isinstance(video, dict):
+            return True
+        if self._blocked_text(video.get("title")):
+            return True
+        if self._blocked_text(video.get("actor")):
+            return True
+        for name in self._tag_names(video) + self._module_names(video):
+            if self._blocked_text(name):
+                return True
+        publisher = video.get("publisher")
+        if isinstance(publisher, dict):
+            try:
+                age = int(publisher.get("age") or 0)
+            except Exception:
+                age = 0
+            if 0 < age < 18:
+                return True
+        return False
+
+    def _duration(self, seconds):
+        try:
+            total = int(float(seconds or 0))
+        except Exception:
+            total = 0
+        if total <= 0:
+            return ""
+        hours = total // 3600
+        minutes = (total % 3600) // 60
+        secs = total % 60
+        if hours > 0:
+            return "%d:%02d:%02d" % (hours, minutes, secs)
+        return "%d:%02d" % (minutes, secs)
+
+    def _coins(self, video):
+        try:
+            return int(float(video.get("coins") or 0))
+        except Exception:
+            return 0
+
+    def _cover_url(self, video, img_cdn):
+        cover = str(
+            (video or {}).get("cover") or ""
+        ).strip()
+        if not cover:
+            return ""
+        if cover.startswith("http"):
+            return cover
+        base = str(img_cdn or FALLBACK_IMG_CDN).rstrip("/")
+        return base + "/" + cover.lstrip("/")
+
+    def _card(self, video, img_cdn):
+        if self._blocked_video(video):
+            return None
+        vid = str(video.get("id") or "")
+        title = str(video.get("title") or "").strip()
+        if not vid or not title:
+            return None
+        title = title.replace("$", " ").replace("#", " ")
+        coins = self._coins(video)
+        parts = []
+        if coins > 0:
+            parts.append("需金币 %d" % coins)
+        duration = self._duration(video.get("playTime"))
+        if duration:
+            parts.append(duration)
+        cover = self._cover_url(video, img_cdn)
+        pic = ""
+        if cover:
+            pic = self.proxyUrl({
+                "type": "img",
+                "url": cover,
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
+            })
+        return {
+            "vod_id": vid,
+            "vod_name": title,
+            "vod_pic": pic,
+            "vod_remarks": _format_remarks(" · ".join(parts)),
+            "style": {
+                "type": "rect",
+                "ratio": 1.78,
+            },
+        }
+
+    def _cards(self, videos, img_cdn, seen):
+        cards = []
+        for video in videos or []:
+            card = self._card(video, img_cdn)
+            if not card:
+                continue
+            if card["vod_id"] in seen:
+                continue
+            seen[card["vod_id"]] = True
+            cards.append(card)
+        return cards
+
+    def _page_result(self, cards, page, has_next):
+        if not cards:
+            return {
+                "list": [],
+                "page": page,
+                "pagecount": 1,
+                "limit": PAGE_SIZE,
+                "total": 0,
+            }
+        return {
+            "list": cards,
+            "page": page,
+            "pagecount": page + 1 if has_next else page,
+            "limit": PAGE_SIZE,
+            "total": len(cards),
+        }
+
+    def _parse_page(self, pg):
+        try:
+            page = int(pg)
+        except Exception:
+            page = 1
+        if page < 1:
+            page = 1
+        return page
+
+    def homeContent(self, filter):
+        classes = []
+        filters = {}
+        for module_id, module_name, subs in CATEGORIES:
+            classes.append({
+                "type_id": module_id,
+                "type_name": module_name,
+            })
+            options = [{
+                "n": "全部",
+                "v": "",
+            }]
+            for sub_id, sub_name in subs:
+                options.append({
+                    "n": sub_name,
+                    "v": sub_id,
+                })
+            filters[module_id] = [{
+                "key": "sub",
+                "name": "子分类",
+                "init": "",
+                "value": options,
+            }]
+        result = {"class": classes}
+        if filter:
+            result["filters"] = filters
+        return result
+
+    def homeVideoContent(self):
+        first = CATEGORIES[0]
+        result = self.categoryContent(first[0], "1", False, {})
+        return {"list": result.get("list") or []}
+
+    def categoryContent(self, tid, pg, filter, extend):
+        page = self._parse_page(pg)
+        module_id = str(tid or "")
+        found = None
+        for item in CATEGORIES:
+            if item[0] == module_id:
+                found = item
+                break
+        if not found:
+            return self._page_result([], page, False)
+        sub_id = ""
+        if isinstance(extend, dict):
+            sub_id = str(extend.get("sub") or "")
+        if sub_id:
+            sub_ok = False
+            for item in found[2]:
+                if item[0] == sub_id:
+                    sub_ok = True
+                    break
+            if not sub_ok:
+                return self._page_result([], page, False)
+        cards = []
+        seen = {}
+        upstream = page
+        has_next = False
+        for _round in range(4):
+            path = (
+                "/vid/moduleVideo?moduleID="
+                + urllib.parse.quote(module_id, safe="")
+                + "&pageNumber=" + str(upstream)
+                + "&pageSize=" + str(PAGE_SIZE)
+                + "&newsType=SP&sortType=0&subModuleID="
+                + urllib.parse.quote(sub_id, safe="")
+            )
+            result = self._api_call("GET", path, None, True)
+            data = result.get("data") or {}
+            videos = data.get("videos") or []
+            has_next = data.get("hasNext") is True
+            cards.extend(self._cards(
+                videos,
+                result["session"].get("imgCdn"),
+                seen,
+            ))
+            if len(cards) >= PAGE_SIZE:
+                break
+            if not has_next or not videos:
+                break
+            upstream += 1
+        return self._page_result(
+            cards[:PAGE_SIZE],
+            page,
+            has_next,
+        )
+
+    def searchContent(self, key, quick, pg="1"):
+        page = self._parse_page(pg)
+        keyword = str(key or "").strip()
+        if not keyword or self._blocked_text(keyword):
+            return self._page_result([], page, False)
+        cards = []
+        seen = {}
+        upstream = page
+        has_next = False
+        for _round in range(4):
+            result = self._api_call(
+                "POST",
+                "/search/list",
+                {
+                    "pageNumber": upstream,
+                    "pageSize": PAGE_SIZE,
+                    "keyWords": [keyword],
+                    "realm": "video",
+                },
+                True,
+            )
+            data = result.get("data") or {}
+            videos = data.get("list") or []
+            has_next = data.get("hasNext") is True
+            cards.extend(self._cards(
+                videos,
+                result["session"].get("imgCdn"),
+                seen,
+            ))
+            if len(cards) >= PAGE_SIZE:
+                break
+            if not has_next or not videos:
+                break
+            upstream += 1
+        return self._page_result(
+            cards[:PAGE_SIZE],
+            page,
+            has_next,
+        )
+
+    def _fetch_video(self, video_id):
+        path = "/vid/info?videoID=" + urllib.parse.quote(
+            str(video_id),
+            safe="",
+        )
+        return self._api_call("GET", path, None, True)
+
+    def _detail(self, video_id):
+        result = self._fetch_video(video_id)
+        video = result.get("data") or {}
+        if not isinstance(video, dict) or not video.get("id"):
+            raise RuntimeError("该内容不可用")
+        if self._blocked_video(video):
+            raise RuntimeError("该内容不可用")
+        coins = self._coins(video)
+        title = str(video.get("title") or "").strip()
+        cover = self._cover_url(
+            video,
+            result["session"].get("imgCdn"),
+        )
+        pic = ""
+        if cover:
+            pic = self.proxyUrl({
+                "type": "img",
+                "url": cover,
+            })
+        lines = [
+            "🦋 蝴蝶影视交流群: @tvshare23",
+            "当前主站: " + self.siteUrl,
+            "━" * 28,
+        ]
+        summary = str(video.get("summary") or "").strip()
+        if summary and not self._blocked_text(summary):
+            lines.append(summary[:500])
+        else:
+            lines.append("标题：" + title)
+            names = self._module_names(video)
+            if names:
+                lines.append("分类：" + " · ".join(names))
+            lines.append("片源：暗网天堂")
+            lines.append("编号：" + str(video.get("id")))
+        if coins > 0:
+            lines.append(
+                "付费内容：需 %d 金币，播放可能受限" % coins
+            )
+        parts = []
+        if coins > 0:
+            parts.append("需金币 %d" % coins)
+        duration = self._duration(video.get("playTime"))
+        if duration:
+            parts.append(duration)
+        episode = "播放"
+        if coins > 0:
+            episode = "播放（需 %d 金币）" % coins
+        vod = {
+            "vod_id": str(video.get("id")),
+            "vod_name": title.replace("$", " ").replace("#", " "),
+            "vod_pic": pic,
+            "vod_bg": cover,
+            "vod_background": cover,
+            "vod_banner": cover,
+            "vod_actor": "🦋 TG群: @tvshare23",
+            "vod_director": "🦋 蝴蝶影视",
+            "vod_remarks": _format_remarks(" · ".join(parts)),
+            "vod_content": "\n".join(lines),
+            "vod_play_from": "蝴蝶专线",
+            "vod_play_url": episode + "$" + str(video.get("id")),
+            "style": {
+                "type": "rect",
+                "ratio": 1.78,
+            },
+        }
+        created = str(video.get("createdAt") or "")
+        if re.match(r"^[0-9]{4}", created):
+            vod["vod_year"] = created[:4]
+        names = self._module_names(video)
+        if names:
+            vod["type_name"] = names[0]
+        return {"list": [vod]}
+
+    def detailContent(self, ids):
+        if not ids:
+            return {"list": []}
+        try:
+            responses = [
+                self._detail(video_id) for video_id in ids
+            ]
+        except Exception as error:
+            return {
+                "list": [],
+                "msg": str(error),
+            }
+        merged = []
+        for response in responses:
+            merged.extend(response.get("list") or [])
+        return {"list": merged}
+
+    def _probe_play_url(self, url):
+        try:
+            resp = self.net.req(url, {
+                "method": "GET",
+                "headers": {
+                    "User-Agent": self._ua,
+                    "Range": "bytes=0-1023",
+                },
+                "timeout": 6000,
+                "buffer": 3,
+            })
+        except Exception:
+            return False
+        if not isinstance(resp, dict):
+            return False
+        if resp.get("error"):
+            return False
+        return resp.get("code") in (200, 206)
+
+    def _pick_play_url(self, url, session):
+        current = str(url or "")
+        path = ""
+        if current.startswith("http"):
+            hit = re.match(r"^https?://[^/]+(/.*)?$", current)
+            if hit:
+                path = hit.group(1) or "/"
+        else:
+            path = "/" + current.lstrip("/")
+        seen = {}
+        first = []
+        later = []
+
+        def add_url(value, bucket):
+            if value and value not in seen:
+                seen[value] = True
+                bucket.append(value)
+
+        if current.startswith("http"):
+            add_url(current, first)
+        if isinstance(session, dict):
+            for host in session.get("vidHosts") or []:
+                host = str(host or "").rstrip("/")
+                add_url(
+                    host + path,
+                    later if "cloudfront" in host else first,
+                )
+        add_url(FALLBACK_VID_CDN + path, first)
+        for candidate in first:
+            if self._probe_play_url(candidate):
+                return candidate
+        if isinstance(session, dict) and session.get("apiHost"):
+            try:
+                info = self._domain_info(str(session.get("apiHost")))
+            except Exception:
+                info = {}
+            for host in info.get("vidHosts") or []:
+                add_url(
+                    str(host or "").rstrip("/") + path,
+                    later,
+                )
+        for candidate in later:
+            if self._probe_play_url(candidate):
+                return candidate
+        return first[0] if first else (current or (FALLBACK_VID_CDN + path))
+
+    def playerContent(self, flag, id, vipFlags):
+        video_id = str(id or "").strip()
+        if not video_id:
+            return {
+                "parse": 0,
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
+                "url": "",
+                "msg": "缺少影片编号",
+            }
+        try:
+            result = self._fetch_video(video_id)
+        except Exception as error:
+            return {
+                "parse": 0,
+                "url": "",
+                "msg": str(error),
+            }
+        video = result.get("data") or {}
+        if not isinstance(video, dict) or not video.get("id"):
+            return {
+                "parse": 0,
+                "url": "",
+                "msg": "该内容不可用",
+            }
+        if self._blocked_video(video):
+            return {
+                "parse": 0,
+                "url": "",
+                "msg": "该内容不可用",
+            }
+        source = str(video.get("sourceURL") or "").strip()
+        if not source:
+            return {
+                "parse": 0,
+                "url": "",
+                "msg": "未找到播放地址",
+            }
+        url = source
+        if not url.startswith("http"):
+            base = str(
+                result["session"].get("vidCdn")
+                or FALLBACK_VID_CDN
+            ).rstrip("/")
+            url = base + "/" + url.lstrip("/")
+        if ".m3u8" not in url.lower() and ".mp4" not in url.lower():
+            joiner = "&" if "?" in url else "?"
+            url = url + joiner + "format=.m3u8"
+        try:
+            url = self._pick_play_url(url, result.get("session") or {})
+        except Exception:
+            pass
+        return {
+            "parse": 0,
+            "url": url,
+            "header": {
+                "User-Agent": self._ua,
+            },
+        }
+
+    def _image_mime(self, data):
+        if (
+            len(data) > 12
+            and data[:4] == b"RIFF"
+            and data[8:12] == b"WEBP"
+        ):
+            return "image/webp"
+        if len(data) > 3 and data[:3] == b"\xff\xd8\xff":
+            return "image/jpeg"
+        if len(data) > 4 and data[:4] == b"\x89PNG":
+            return "image/png"
+        return ""
+
+    def proxy(self, params):
+        params = params or {}
+        if params.get("type") != "img":
+            return [404, "text/plain", b"not found"]
+        url = str(params.get("url") or "")
+        if not url.startswith("https://"):
+            return [404, "text/plain", b"bad image url"]
+        allowed = list(IMG_HOSTS)
+        if self._session:
+            for host in self._session.get("imgHosts") or []:
+                if host not in allowed:
+                    allowed.append(host)
+        host_ok = False
+        for host in allowed:
+            if url.startswith(str(host).rstrip("/") + "/"):
+                host_ok = True
+                break
+        if not host_ok:
+            return [403, "text/plain", b"untrusted image host"]
+        try:
+            resp = self.net.req(url, {
+                "headers": {
+                    "User-Agent": self._ua,
+                },
+                "timeout": 8000,
+                "buffer": 3,
+            })
+        except Exception:
+            return [502, "text/plain", b"image fetch failed"]
+        if resp.get("error") or resp.get("code") != 200:
+            return [502, "text/plain", b"image fetch failed"]
+        data = resp.get("content", b"")
+        if isinstance(data, str):
+            data = data.encode("latin1", errors="ignore")
+        if not data or len(data) > 20 * 1024 * 1024:
+            return [502, "text/plain", b"image empty or too large"]
+        mime = self._image_mime(data)
+        if not mime:
+            raw = bytearray(data)
+            key = IMG_XOR_KEY.encode("utf-8")
+            limit = min(10, len(raw))
+            for i in range(limit):
+                raw[i] = raw[i] ^ key[i % len(key)]
+            data = bytes(raw)
+            mime = self._image_mime(data)
+        if not mime:
+            return [502, "text/plain", b"image decrypt failed"]
+        return [200, mime, data]
+
+# --- System Signature ---
+#‍​​‌‌​‌‌‌​​‌‌​‌‌‌​​‌‌​‌​​​​‌‌​​‌​​​‌‌​​​‌​​‌‌​​​​​​‌‌‌​​​​​‌‌​‌‌‌​​‌‌​​‌‌​​‌‌​​​​‍
