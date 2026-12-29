@@ -22,7 +22,7 @@ except Exception:
 
 class Spider:
     # ================= 配置区（按站点真实结构填写） =================
-    HOST = "https://mjv015.com"
+    HOST = "https://www.18av02.com"
     HOME_PATH = "/zh/"
     NAME = "18AV"
 
