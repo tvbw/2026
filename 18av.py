@@ -1,6 +1,6 @@
 # coding=utf-8
 """
-TVBox / CatVod spider —— 18AV在线 (https://mjv015.com/)
+TVBox / CatVod spider —— 18AV在线 (https://www.18av02.com/)
 自研 CMS（18av / mm-cg 家族），老式 .html 路径 + 播放器双重加密。
 
 实测结构（lang 段可用 /zh/ /en/ /ja/ /ko/，这里默认 /zh 拿中文界面）：
@@ -44,7 +44,7 @@ import urllib.parse
 sys.path.append('..')
 from base.spider import Spider
 
-HOST = "https://mjv015.com"
+HOST = "https://www.18av02.com/"
 LANG = "/zh"
 UA = ("Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
       "(KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36")
