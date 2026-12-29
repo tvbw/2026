@@ -3,42 +3,19 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁18直播1",
-      "name": "🍁18直播1",
+      "key": "🍁黄色仓库1",
+      "name": "🍁黄色仓库1",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb1.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/黄色仓库1.py"
     },
     {
-
-      "key": "🍁18直播2",
-      "name": "🍁18直播2",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb2.py"
-    },
-    {
-      "key": "🍁18直播3",
-      "name": "🍁18直播3",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb3.py"
-    },
-    {
-      "key": "🍁鲍鱼影视1",
-      "name": "🍁鲍鱼影视1",
+      "key": "🍁鲍鱼影视",
+      "name": "🍁鲍鱼影视",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -46,17 +23,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys1.py"
-    },
-    {
-      "key": "🍁鲍鱼影视2",
-      "name": "🍁鲍鱼影视2",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys2.py"
     },
     {
       "key": "🍁4K网盘聚合1",
