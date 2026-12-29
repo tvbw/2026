@@ -3,9 +3,62 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁18直播1",
+      "name": "🍁18直播1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb1.py"
+    },
+    {
 
-
-
+      "key": "🍁18直播2",
+      "name": "🍁18直播2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb2.py"
+    },
+    {
+      "key": "🍁18直播3",
+      "name": "🍁18直播3",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18zb3.py"
+    },
+    {
+      "key": "🍁鲍鱼影视1",
+      "name": "🍁鲍鱼影视1",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys1.py"
+    },
+    {
+      "key": "🍁鲍鱼影视2",
+      "name": "🍁鲍鱼影视2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys2.py"
+    },
+    {
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
@@ -809,16 +862,16 @@
       "filterable": 1
     },
     {
-      "key": "18av多源融合",
-      "name": "5❤️18多源融合【🔞】",
+      "key": "暗网天堂",
+      "name": "❤️暗网天堂【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.33
       },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av1.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/18av1.py"
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/awtt.py",
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/awtt.py"
     },
     {
       "key": "missav666",
