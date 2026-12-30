@@ -436,7 +436,7 @@
         "type": "rect",
         "ratio": 1.33
       },
-      "api": "https://ckbh1.xyz/api.php/provide/vod/",
+      "api": "https://ckbh1.xyz/api.php/provide/vod/at/json",
       "searchable": 1,
       "quickSearch": 1
     },
