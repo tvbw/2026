@@ -3,28 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁黄色仓库1",
-      "name": "🍁黄色仓库1",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/黄色仓库1.py"
-    },
-    {
-      "key": "🍁鲍鱼影视",
-      "name": "🍁鲍鱼影视",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys1.py"
-    },
-    {
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
@@ -134,7 +112,7 @@
     {
 
       "key": "🍁hochu",
-      "name": "🍁Hochu-TV",
+      "name": "🍁Hochu-TV【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -145,7 +123,7 @@
     },
     {
       "key": "🍁oxaxtv",
-      "name": "🍁Oxax-TV",
+      "name": "🍁Oxax-TV【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -156,7 +134,7 @@
     },
     {
       "key": "🍁xj9合一",
-      "name": "🍁xj9合一",
+      "name": "🍁xj9合一【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -167,7 +145,7 @@
     },
     {
       "key": "🍁香蕉test1",
-      "name": "🍁香蕉test1",
+      "name": "🍁香蕉test1【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -178,7 +156,7 @@
     },
     {
       "key": "🍁hsck1",
-      "name": "🍁hsck大餐",
+      "name": "🍁hsck大餐【🔞】",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -186,6 +164,28 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/hsck.py"
+    },
+    {
+      "key": "🍁黄色仓库1",
+      "name": "🍁黄色仓库1【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/黄色仓库1.py"
+    },
+    {
+      "key": "🔞Hanime1",
+      "name": "🔞Han动漫【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Hanime1(%E7%BB%88%E6%9E%81%E8%87%AA%E6%84%88%2B%E5%85%A8%E5%8A%9F%E8%83%BD%E7%89%88).py"
     },
     {
       "key": "香蕉1区",
@@ -947,7 +947,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/franksun1211/TXT/eeae959742468520ed2f10b72138f96cce28828b/TVbox/ge6bu6/py/%E8%82%89%E8%A7%86%E9%A2%91.py#L4"
+      "api": "https://raw.githubusercontent.com/tvbw/2026/refs/heads/main/rouav.py"
     },
     {
       "key": "绯色天际",
@@ -1054,18 +1054,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/test/lissavjp.py"
-    },
-    {
-      "key": "🔞rouav",
-      "name": "🔞rouav",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/test/rouav.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/%E7%BB%88%E6%9E%81%E8%87%AA%E6%84%88%2B%E5%85%A8%E5%8A%9F%E8%83%BD%E7%89%88lissavjp.py"
     },
     {
       "key": "🔞SUPJAV1",
@@ -1101,15 +1090,15 @@
       "api": "http://pglblb.test.upcdn.net/Py/test/淫民星空.py"
     },
     {
-      "key": "🔞好色TV",
-      "name": "🔞好色TV",
+      "key": "🔞片吧365",
+      "name": "🔞片吧365",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "http://pglblb.test.upcdn.net/2026py/test/好色TV.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/DodgeZhang/tvbox/b4945930589fc9316e04d37f0be46c8611b66bb6/webhome/Python/%E5%BD%B1%E8%A7%86/18/[%E7%91%9F]%E5%A5%BD%E8%89%B2.py#L4"
     },
     {
       "key": "🔞PY-[瑟]618-cf84fc00",
@@ -1121,17 +1110,6 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-[瑟]618-cf84fc00.py"
-    },
-    {
-      "key": "🔞PY-[成人]蝙蝠视频🔞-e1a6c17c",
-      "name": "🔞蝙蝠视频",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-[成人]蝙蝠视频🔞-e1a6c17c.py"
     },
     {
       "key": "🔞PY-Hanime1（免翻）-a40c0174",
@@ -1181,6 +1159,17 @@
       "searchable": 1,
       "quickSearch": 1,
       "changeable": 1
+    },
+    {
+      "key": "🍁鲍鱼影视",
+      "name": "🍁鲍鱼影视",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/byys1.py"
     },
     {
       "key": "AVBeBe",
