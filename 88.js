@@ -617,6 +617,17 @@
       "api": "http://pglblb.test.upcdn.net/2026py/10hd/柳州丈母 (2).py"
     },
     {
+      "key": "xn69",
+      "name": "5🍓xn69｜🔞",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/14a6f2e3ffa631c940534980315a0145344221d1/xn69.py"
+    },
+    {
       "key": "黄色仓库",
       "name": "🔞黄色仓库",
       "type": 1,
@@ -1112,17 +1123,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-[瑟]618-cf84fc00.py"
     },
     {
-      "key": "🔞PY-Hanime1（免翻）-a40c0174",
-      "name": "🔞Hanime动漫",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/LumeBox18/main/sources/video/PY-Hanime1（免翻）-a40c0174.py"
-    },
-    {
       "key": "sweetpornos+详情页翻译",
       "name": "❤️sweetpornos【🔞】",
       "type": 3,
@@ -1272,41 +1272,6 @@
       "api": "https://json.xingba222.com/api.php/provide/vod/"
     },
     {
-      "key": "lbzy",
-      "name": "🔞乐播资源",
-      "type": 1,
-      "api": "https://lbapi9.com/api.php/provide/vod/",
-      "searchable": 1,
-      "quickSearch": 1
-    },
-    {
-      "key": "🔞 Beeg.py",
-      "name": "4❤️Beeg【🔞】",
-      "type": 3,
-      "ext": "http://pglblb.test.upcdn.net/2026py/0920/Beeg.py",
-      "api": "http://pglblb.test.upcdn.net/2026py/0920/Beeg.py",
-      "searchable": 0,
-      "quickSearch": 0,
-      "filterable": 0,
-      "changeable": 0,
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
-    },
-    {
-      "key": "51vm",
-      "name": "3❤️51视频｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/51视频🔞TG @hshsjk9.py",
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/TXT-18/main/TVbox/dolphin18/ext/51视频🔞TG @hshsjk9.py"
-    },
-    {
       "key": "爆色",
       "name": "3❤️爆色｜🔞",
       "type": 3,
@@ -1331,17 +1296,7 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/20261001-18/main/yingshi/py9/%E9%87%87%E8%8A%B1%E5%A4%A7%E7%9B%97.py"
     },
     {
-      "key": "xn69",
-      "name": "5🍓xn69｜🔞",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "http://pglblb.test.upcdn.net/2026py/10hd/xn69.py"
-    },
-    {
+
       "key": "色播",
       "name": "❤️国货【🔞直播】-1",
       "type": 3,
