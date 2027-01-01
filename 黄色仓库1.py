@@ -30,12 +30,14 @@ except Exception:
 # ==================================================================
 # 网址配置
 # ==================================================================
+# 三级直达主页（有效时间长 → 首选并发轮询）
 SEED_HOSTS = [
     "https://www.hsck01.net",
     "https://www.69ck1.com",
     "https://hsck01.net",
 ]
 
+# 二级导航发布页（备选 → 并发解析 + 并发探测）
 PUBLISH_URLS = [
     "https://99dh.site/",
     "https://x99dh.cc",
@@ -44,6 +46,7 @@ PUBLISH_URLS = [
     "https://x99dh.lat",
 ]
 
+# 兜底：任选一三级直达主页（此处取 SEED_HOSTS[0]）
 DEFAULT_HOST = SEED_HOSTS[0]
 FALLBACK_HOST = SEED_HOSTS[0]
 
@@ -59,8 +62,8 @@ DIRECTOR = "🦋 影视"
 PLAY_FROM = "专线"
 TG_URL = "https://t.me/tvshare23"
 GATE_COOKIE = "x-index-auth=authed"
-# 【调试选项】如果 Referer 不行，把下面改成空字符串 "" 试试"不带 Referer"
 PLAYER_REFERER = "https://player.centercdn.top/"
+PLAYER_ORIGIN = "https://player.centercdn.top"
 CARD_STYLE = {"type": "rect", "ratio": 1.78}
 
 CLASSES = [
@@ -151,6 +154,7 @@ class Spider(BaseSpider):
         self._host_lock = threading.Lock()
         self._active_host = ""
         self._custom_host = ""
+        # m3u8 播放地址缓存（解决起播时每次都要 POST 导致的卡顿）
         self._m3u8_cache = {}
         self._m3u8_cache_lock = threading.Lock()
 
@@ -172,7 +176,7 @@ class Spider(BaseSpider):
 
     def _headers(self, referer=None, host=None):
         base_host = host or self._active_host or DEFAULT_HOST
-        return {
+        h = {
             "User-Agent": UA,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,image/avif,image/webp,*/*;q=0.8",
             "Accept-Language": "zh-CN,zh;q=0.9",
@@ -185,6 +189,7 @@ class Spider(BaseSpider):
             "Sec-Fetch-Site": "same-origin",
             "Upgrade-Insecure-Requests": "1",
         }
+        return h
 
     def _decode(self, raw):
         if raw[:2] == b"\x1f\x8b":
@@ -203,7 +208,7 @@ class Spider(BaseSpider):
         return 0, "", req.full_url
 
     # ============================================================
-    # 网址解析
+    # 网址解析（改造部分）
     # ============================================================
     def _load_cached_host(self):
         try:
@@ -250,6 +255,7 @@ class Spider(BaseSpider):
                 pass
 
     def _probe_one_host(self, base_url, timeout=6):
+        """并发安全的单主机探测：使用独立 opener，不共享 self._opener"""
         clean_base = normalize_origin(base_url)
         if not clean_base:
             return ""
@@ -286,9 +292,11 @@ class Spider(BaseSpider):
         return ""
 
     def _check_host_alive(self, base_url):
+        """兼容旧调用：串行探测"""
         return self._probe_one_host(base_url, timeout=6)
 
     def _probe_hosts_concurrent(self, hosts, timeout=6):
+        """并发探测多个主机，任一命中即返回"""
         hosts = [normalize_origin(h) for h in (hosts or []) if h]
         hosts = [h for h in hosts if h]
         if not hosts:
@@ -353,6 +361,7 @@ class Spider(BaseSpider):
         return urls
 
     def _fetch_nav_page_isolated(self, nav_url, timeout=6):
+        """并发安全的发布页抓取：独立 opener"""
         headers = {
             "User-Agent": UA,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -379,11 +388,14 @@ class Spider(BaseSpider):
             return ""
 
     def _parse_publish_page(self, nav_url):
+        """解析单个发布页，提取候选主机列表"""
         text = self._fetch_nav_page_isolated(nav_url)
         if not text:
             return []
         candidates = []
         seen = set()
+
+        # 1) base64 JSON 结构（x99dh 系列页面的常见形式）
         for m in re.finditer(r'["\']([A-Za-z0-9+/=]{100,})["\']', text):
             b64_str = m.group(1)
             try:
@@ -409,6 +421,8 @@ class Spider(BaseSpider):
                                 candidates.append(cand)
             except Exception:
                 continue
+
+        # 2) href 链接兜底
         idx = text.find(SITE_TITLE_KEY)
         if idx != -1:
             snippet = text[max(0, idx - 120):min(len(text), idx + 600)]
@@ -419,9 +433,11 @@ class Spider(BaseSpider):
                         and cand not in seen:
                     seen.add(cand)
                     candidates.append(cand)
+
         return candidates
 
     def _resolve_publish_pages_concurrent(self, publish_urls):
+        """并发解析多个发布页，汇总候选主机"""
         publish_urls = [u for u in (publish_urls or []) if u]
         if not publish_urls:
             return []
@@ -470,16 +486,22 @@ class Spider(BaseSpider):
         return cands
 
     def _refresh_site_url(self):
+        """三级直达优先 → 发布页跳转备选 → 三级直达兜底"""
+        # 1) 三级直达（首选，并发轮询，命中即用）
         alive = self._probe_hosts_concurrent(SEED_HOSTS, timeout=6)
         if alive:
             self._save_cached_host(alive)
             return alive
+
+        # 2) 发布页跳转（备选，并发解析 + 并发探测）
         cands = self._resolve_publish_pages_concurrent(PUBLISH_URLS)
         if cands:
             alive = self._probe_hosts_concurrent(cands, timeout=6)
             if alive:
                 self._save_cached_host(alive)
                 return alive
+
+        # 3) 兜底：任选一三级直达主页
         fb = FALLBACK_HOST or (SEED_HOSTS[0] if SEED_HOSTS else DEFAULT_HOST)
         self._save_cached_host(fb)
         return fb
@@ -510,7 +532,7 @@ class Spider(BaseSpider):
             return self._active_host
 
     # ============================================================
-    # 内容抓取
+    # 内容抓取（保持原样）
     # ============================================================
     def _get_path(self, path, timeout=8, attempts=2, referer_path=None):
         host = self._get_host()
@@ -583,7 +605,7 @@ class Spider(BaseSpider):
         return best
 
     # ============================================================
-    # 解析器
+    # 解析器（保持原样）
     # ============================================================
     def _parse_cards(self, text, cat_name=""):
         host = self._get_host()
@@ -698,7 +720,7 @@ class Spider(BaseSpider):
         return self._page_result(items, page)
 
     # ============================================================
-    # 播放解析
+    # 播放解析（优化：缓存 + 快速失败）
     # ============================================================
     def _extract_m3u8_from_play_text(self, text):
         if not text:
@@ -744,6 +766,7 @@ class Spider(BaseSpider):
             pass
 
     def _resolve_play(self, vid, sid, nid):
+        # 缓存命中直接返回（解决重复起播的卡顿）
         ck = "%s_%s_%s" % (vid, sid, nid)
         now = time.time()
         with self._m3u8_cache_lock:
@@ -754,20 +777,20 @@ class Spider(BaseSpider):
         play_path = "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (vid, sid, nid)
         ref_path = "/index.php/vod/detail/id/%s.html" % vid
 
+        # 快速路径：短超时 + 单次尝试，避免播放端卡 8s
         host = self._get_host()
         rel = play_path if play_path.startswith("/") else ("/" + play_path)
         url = host + rel
         ref = host + ref_path
-
-        # 【修复】timeout=8 + 单次尝试：平衡速度与成功率
         text = self._post_form_raw(url, {"id": vid, "sid": sid, "nid": nid},
-                                   referer=ref, timeout=8, attempts=1,
+                                   referer=ref, timeout=6, attempts=1,
                                    host=host)
 
+        # 快速路径失败 → 走完整路径（带 host 自愈）
         if not text and not self._custom_host:
             text = self._post_form_path(
                 play_path, {"id": vid, "sid": sid, "nid": nid},
-                referer_path=ref_path, timeout=8, attempts=1)
+                referer_path=ref_path, timeout=6, attempts=1)
 
         if not text:
             return ""
@@ -875,30 +898,30 @@ class Spider(BaseSpider):
 
     # ============================================================
     # 【修复】playerContent
-    # 回退到字典 header + 去掉 Origin + parse=1 兜底
+    # 关键：header 改为 TVBox 通吃的字符串格式，且去掉 Origin
     # ============================================================
-    def _play_headers(self, referer=None):
-        """字典格式 header（兼容你的 TVBox 版本），去掉 Origin"""
-        ref = referer if referer is not None else PLAYER_REFERER
-        h = {"User-Agent": UA}
-        if ref:
-            h["Referer"] = ref
-        return h
+    def _play_header_str(self, referer=None):
+        """TVBox 播放器请求头（字符串格式，兼容所有版本）"""
+        ref = referer or PLAYER_REFERER
+        # 只保留 UA + Referer，不传 Origin（避免 CDN 防盗链误判）
+        return "User-Agent=%s&Referer=%s" % (UA, ref)
 
     def playerContent(self, flag, id, vipFlags):
-        play_headers = self._play_headers(PLAYER_REFERER)
+        # 【修复1】统一使用字符串格式 header
+        header_str = self._play_header_str(PLAYER_REFERER)
 
         if not id:
             return {"parse": 0, "playUrl": "", "url": "",
-                    "header": play_headers}
+                    "header": header_str}
 
         id = urllib.parse.unquote(str(id))
         if "@@@" in id:
             id = id.split("@@@", 1)[0]
 
+        # 直链 m3u8：直接返回
         if id.startswith("http") and ".m3u8" in id.lower():
             return {"parse": 0, "playUrl": "", "url": id,
-                    "header": play_headers}
+                    "header": header_str}
 
         vid = ""
         sid = "1"
@@ -921,22 +944,14 @@ class Spider(BaseSpider):
                 vid, sid, nid)
             m3u8 = self._resolve_play(vid, sid, nid)
             if m3u8:
-                try:
-                    print("[s.py] playerContent m3u8=%s" % m3u8)
-                except Exception:
-                    pass
                 return {"parse": 0, "playUrl": "", "url": m3u8,
-                        "header": play_headers}
-            try:
-                print("[s.py] playerContent m3u8 提取失败，回退 play_url=%s" % play_url)
-            except Exception:
-                pass
-            # 【修复】parse=1 让 TVBox 嗅探 HTML 页面，不再卡死
-            return {"parse": 1, "playUrl": "", "url": play_url,
-                    "header": play_headers}
+                        "header": header_str}
+            # m3u8 提取失败：把播放页 URL 返回让 TVBox 二次解析
+            return {"parse": 0, "playUrl": "", "url": play_url,
+                    "header": header_str}
 
         return {"parse": 0, "playUrl": "", "url": id,
-                "header": play_headers}
+                "header": header_str}
 
     def isVideoFormat(self, url):
         if not url:
