@@ -32,11 +32,9 @@ except Exception:
 # ==================================================================
 # 三级直达主页（有效时间长 → 首选并发轮询）
 SEED_HOSTS = [
-    "https://www.69ck.one/enter",
-    "https://www.69ck1.com/enter",
-    "https://www.hsck01.net/enter",
-    "https://www.69ck1.com/enter",
-    "https://hsck01.net/enter",
+    "https://www.hsck01.net",
+    "https://www.69ck1.com",
+    "https://hsck01.net",
 ]
 
 # 二级导航发布页（备选 → 并发解析 + 并发探测）
@@ -70,21 +68,10 @@ CARD_STYLE = {"type": "rect", "ratio": 1.78}
 
 CLASSES = [
     ("0", "最新推荐"),
-    ("1", "麻豆"),
-    ("2", "中字"),
-    ("3", "国产"),
-    ("4", "欧美"),
     ("5", "日韩"),
 ]
 LABELS = [
-    ("麻豆", "麻豆传媒"), ("91制片厂", "91制片厂"), ("蜜桃影像", "蜜桃影像"),
-    ("果冻传媒", "果冻传媒"), ("星空无限", "星空无限"), ("天美传媒", "天美传媒"),
-    ("精东影业", "精东影业"), ("皇家华人", "皇家华人"), ("糖心Vlog", "糖心Vlog"),
-    ("萝莉社", "萝莉社"), ("性视界", "性视界传媒"), ("草霉视频", "草霉视频"),
-    ("玩偶姐姐", "玩偶姐姐"), ("爱豆传媒", "爱豆传媒"), ("91茄子", "91茄子"),
-    ("扣扣传媒", "扣扣传媒"), ("SA国际传媒", "SA国际传媒"), ("杏吧", "杏吧原创"),
-    ("大象传媒", "大象传媒"), ("乌托邦", "乌托邦"), ("69传媒", "69传媒"),
-    ("成人头条", "成人头条"), ("乌鸦传媒", "乌鸦传媒"), ("香蕉视频", "香蕉视频"),
+    ("大象传媒", "大象传媒"), ("乌托邦", "乌托邦"), ("69传媒", "69传媒"),("乌鸦传媒", "乌鸦传媒"),
 ]
 LABEL_KWS = set(kw for kw, _ in LABELS)
 CLASSES = CLASSES + [(kw, name) for kw, name in LABELS]
@@ -909,18 +896,33 @@ class Spider(BaseSpider):
         }
         return {"list": [detail]}
 
+    # ============================================================
+    # 【修复】playerContent
+    # 关键：header 改为 TVBox 通吃的字符串格式，且去掉 Origin
+    # ============================================================
+    def _play_header_str(self, referer=None):
+        """TVBox 播放器请求头（字符串格式，兼容所有版本）"""
+        ref = referer or PLAYER_REFERER
+        # 只保留 UA + Referer，不传 Origin（避免 CDN 防盗链误判）
+        return "User-Agent=%s&Referer=%s" % (UA, ref)
+
     def playerContent(self, flag, id, vipFlags):
+        # 【修复1】统一使用字符串格式 header
+        header_str = self._play_header_str(PLAYER_REFERER)
+
         if not id:
             return {"parse": 0, "playUrl": "", "url": "",
-                    "header": {"User-Agent": UA, "Referer": PLAYER_REFERER}}
-        play_headers = {"User-Agent": UA, "Referer": PLAYER_REFERER,
-                        "Origin": PLAYER_ORIGIN}
+                    "header": header_str}
+
         id = urllib.parse.unquote(str(id))
         if "@@@" in id:
             id = id.split("@@@", 1)[0]
+
+        # 直链 m3u8：直接返回
         if id.startswith("http") and ".m3u8" in id.lower():
             return {"parse": 0, "playUrl": "", "url": id,
-                    "header": play_headers}
+                    "header": header_str}
+
         vid = ""
         sid = "1"
         nid = "1"
@@ -935,6 +937,7 @@ class Spider(BaseSpider):
             nid = nm.group(1)
         if not vid:
             vid, _ = extract_vid(id)
+
         if vid:
             host = self._get_host()
             play_url = host + "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (
@@ -942,11 +945,13 @@ class Spider(BaseSpider):
             m3u8 = self._resolve_play(vid, sid, nid)
             if m3u8:
                 return {"parse": 0, "playUrl": "", "url": m3u8,
-                        "header": play_headers}
+                        "header": header_str}
+            # m3u8 提取失败：把播放页 URL 返回让 TVBox 二次解析
             return {"parse": 0, "playUrl": "", "url": play_url,
-                    "header": play_headers}
+                    "header": header_str}
+
         return {"parse": 0, "playUrl": "", "url": id,
-                "header": play_headers}
+                "header": header_str}
 
     def isVideoFormat(self, url):
         if not url:
