@@ -61,6 +61,7 @@ class Config:
     # PUBLISH_URLS：二级【真正发布导航页，页面提取候选线路】
     PUBLISH_URLS = [
         "https://www.jjaabzrw.cc/",
+        "https://www.sunkdjlla.cc/",
         "https://www.gvhafcbw.cc/",
     ]
     # SECONDARY_PUBLISH_URLS：一级跳板域名（仅跳转，跟随跳转链落到二级发布页）
