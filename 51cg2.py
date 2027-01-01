@@ -60,12 +60,18 @@ class Config:
     SEED_HOSTS = []
     # PUBLISH_URLS：二级【真正发布导航页，页面提取候选线路】
     PUBLISH_URLS = [
-        "https://www.sunkdjlla.cc/",
+        "https://www.jjaabzrw.cc/",
         "https://www.gvhafcbw.cc/",
     ]
     # SECONDARY_PUBLISH_URLS：一级跳板域名（仅跳转，跟随跳转链落到二级发布页）
     SECONDARY_PUBLISH_URLS = [
-        "https://51cgf24.com/",
+        "https://51cgf20.com/",
+        "https://51cgf42.com/",
+        "https://51cge42.com/",
+        "https://51cge43.com/",
+        "https://51cgo41.com/",
+        "https://51cgo42.com/",
+        "https://51cgo43.com/",
     ]
     # ======================================
     FALLBACK_HOST = None
