@@ -46,6 +46,10 @@ class JavConfig:
 
     # 二级发布页：并发解析，谁先出候选谁先用
     PUBLISH_URLS = [
+        "https://91jav31.cc/",
+        "https://91jav32.cc/",
+        "https://91jav33.cc/",
+        "https://91jav34.cc/",
         "https://91jav35.cc/",
         "https://91jav36.cc/",
         "https://91jav37.cc/",
