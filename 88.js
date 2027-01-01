@@ -468,6 +468,28 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Cam4.py"
     },
     {
+      "key": "91JAV自愈版",
+      "name": "❤️91JAV自愈版",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91jav.py"
+    },
+    {
+      "key": "91JAV最终版",
+      "name": "❤️91JAV",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
+    },
+    {
       "key": "fulleroticmovies1",
       "name": "经典世界sex电影｜🔞",
       "type": 3,
@@ -476,7 +498,7 @@
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://github.com/ge6bu6/1/blob/main/py/fulleroticmovies.py"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/fulleroticmovies.py"
     },
     {
       "key": "vintagepornfun.com",
@@ -662,17 +684,7 @@
     },
     {
 
-      "key": "91JAV最终版",
-      "name": "❤️91JAV",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91av.py"
-    },
-    {
+
       "key": "ss采集聚合",
       "name": "5❤️ss采集聚合｜🔞",
       "type": 3,
