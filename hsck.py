@@ -1,9 +1,15 @@
 #!/usr/bin/python
 # coding=utf-8
-# hsck.tv TVBox Python Spider + 多发布页并发自动解析 v1.2.0
+# hsck.tv TVBox Python Spider + 多发布页并发自动解析 v1.3.0
 # 入口: https://www.hsck.pw (301 到当前镜像)
-# 发布页: https://99ck.tv/  https://88ck.tv/  (静态页，按钮 href 指向当天临时地址)
+# 发布页: https://88ck.tv/ https://99ck.tv/ https://hsck7.tv/ https://hsck8.tv/ https://hsck9.tv/
 # 播放链: /v5/{id}-1-1.html 取 AK -> POST /static/count.php -> base64(m3u8)
+#
+# 维护原则:
+#   1. 只往 PUBLISH_URLS 加"发布页/导航页"性质的域名，不要加内容站
+#   2. 内容域名每天变，绝不要写死在 SEED_HOSTS 里当唯一依赖
+#   3. 发布页数量可以多，并发解析不会线性拖慢启动
+#   4. 某个发布页连续多次 warning 后再人工移除
 
 import re
 import json
@@ -31,7 +37,7 @@ if not LOG.handlers:
 
 
 # ==================================================================
-# ① 站点配置（换站只改这里）
+# 1. 站点配置（换站只改这里）
 # ==================================================================
 class Config:
     SITE_NAME     = "hsck"
@@ -42,6 +48,7 @@ class Config:
     PUB_CACHE_KEY  = "hsck_pub_v3"
 
     # 三级直达：已知 https 镜像，并行探测，最先命中就用
+    # 内容域名每天变，这里只作为"最快路径"存在，全部失效时自动落到 PUBLISH_URLS
     SEED_HOSTS = [
         "https://333.9976hsck.cc",
         "https://444.9976hsck.cc",
@@ -51,11 +58,12 @@ class Config:
     ]
 
     # 二级发布页：多个静态发布页，并发解析，谁先出候选谁先用
-    # 发布页本身也有有效期，越多越稳，失效的自动跳过
+    # 这类域名是"元地址"，不承载内容、被封周期长，是唯一值得长期维护的列表
+    # 内容二级域名每天变，由解析器运行时动态提取，不要写死
     PUBLISH_URLS = [
         "https://88ck.tv/",
-        "https://99ck.tv/"，
-        "https://hsck7.tv/"，
+        "https://99ck.tv/",
+        "https://hsck7.tv/",
         "https://hsck8.tv/",
         "https://hsck9.tv/",
     ]
@@ -66,12 +74,16 @@ class Config:
     FALLBACK_HOST = "https://333.9976hsck.cc"
 
     # ---------- 缓存 TTL（秒） ----------
-    HOST_CACHE_TTL = 24 * 3600       # host 缓存 1 天
-    PUB_CACHE_TTL  = 7 * 24 * 3600   # 发布页缓存 7 天，过期强制重解析
-    PUBLISH_WORKERS = 6              # 发布页并发解析线程数
+    # 内容域名每天变，host 缓存不要设太长，6 小时足够兜住同一天的会话
+    HOST_CACHE_TTL = 6 * 3600
+    # 发布页本身地址稳定，7 天不变
+    PUB_CACHE_TTL  = 7 * 24 * 3600
+    # 发布页并发解析线程数
+    PUBLISH_WORKERS = 6
 
     # ---------- 超时与判定 ----------
-    PUBLISH_TIMEOUT   = 12
+    # 发布页是静态页，响应快，超时收紧，避免死域名拖慢启动
+    PUBLISH_TIMEOUT   = 8
     PROBE_TIMEOUT     = 12
     FAST_TIMEOUT      = 8
     PROBE_MIN_HTML    = 1000
@@ -134,7 +146,7 @@ class Config:
 
 
 # ==================================================================
-# ② 发布页解析器
+# 2. 发布页解析器
 # ==================================================================
 class PublishResolver:
     META_REFRESH_RE = re.compile(
@@ -361,6 +373,8 @@ class PublishResolver:
         finals = {}
 
         def _collect(url, cands, pub_final):
+            if not cands and not pub_final:
+                self.log.warning("[发布页] 无候选: %s", url)
             for c in cands:
                 c = c.rstrip("/")
                 if c and c not in seen:
@@ -544,7 +558,7 @@ class PublishResolver:
                 hit = self._probe_hosts(
                     self._extract_candidates(r.text or "", final_url))
                 if hit:
-                    self.log.info("[PUB缓存] %s → 命中 %s", pub_cached, hit)
+                    self.log.info("[PUB缓存] %s -> 命中 %s", pub_cached, hit)
                     self._write_cache(self.cfg.HOST_CACHE_KEY, {"host": hit})
                     return hit
             self.log.info("[PUB缓存] 失效: %s", pub_cached)
@@ -599,7 +613,7 @@ class PublishResolver:
 
 
 # ==================================================================
-# ③ 零侵入挂载
+# 3. 零侵入挂载
 # ==================================================================
 def auto_install(SpiderCls, cfg=None):
     cfg = cfg or Config
@@ -745,7 +759,7 @@ def auto_install(SpiderCls, cfg=None):
 
 
 # ==================================================================
-# ④ hsck Spider 本体
+# 4. hsck Spider 本体
 # ==================================================================
 class Spider(Spider):
     def __init__(self):
@@ -1089,6 +1103,6 @@ class Spider(Spider):
 
 
 # ==================================================================
-# ⑤ 挂载：文件末尾顶格
+# 5. 挂载：文件末尾顶格
 # ==================================================================
 auto_install(Spider, Config)
