@@ -62,15 +62,9 @@ class Config:
     # 内容二级域名每天变，由解析器运行时动态提取，不要写死
     PUBLISH_URLS = [
         "https://88ck.tv/",
-        "https://hsck8.tv/",
         "https://99ck.tv/",
-        "https://hsck1.tv/",
-        "https://hsck2.tv/",
-        "https://hsck3.tv/",
-        "https://hsck4.tv/",
-        "https://hsck5.tv/",
-        "https://hsck6.tv/",
         "https://hsck7.tv/",
+        "https://hsck8.tv/",
         "https://hsck9.tv/",
     ]
 
