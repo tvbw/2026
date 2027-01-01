@@ -60,7 +60,7 @@ PLAY_FROM = "专线"
 TG_URL = "https://t.me/tvshare23"
 GATE_COOKIE = "x-index-auth=authed"
 # 【调试选项】如果 Referer 不行，把下面改成空字符串 "" 试试"不带 Referer"
-PLAYER_REFERER = "https://www.hsck01.net/enter"
+PLAYER_REFERER = "https://www.hsck01.net/"
 CARD_STYLE = {"type": "rect", "ratio": 1.78}
 
 CLASSES = [
