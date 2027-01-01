@@ -13,7 +13,7 @@ except Exception:
 
 class Spider(_BaseSpider):
     def __init__(self):
-        self.host = "https://alcohol.kzjdba.cc"
+        self.host = "https://d1k2g3uxo1hd2n.cloudfront.net/"
         self.ua = (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
             "AppleWebKit/537.36 (KHTML, like Gecko) "
