@@ -53,8 +53,11 @@ class Config:
     # 二级发布页：多个静态发布页，并发解析，谁先出候选谁先用
     # 发布页本身也有有效期，越多越稳，失效的自动跳过
     PUBLISH_URLS = [
-        "https://99ck.tv/",
         "https://88ck.tv/",
+        "https://99ck.tv/"，
+        "https://hsck7.tv/"，
+        "https://hsck8.tv/",
+        "https://hsck9.tv/",
     ]
 
     # 一级跳转域名：也可以放多个
