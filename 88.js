@@ -469,7 +469,7 @@
     },
     {
       "key": "91JAV自愈版",
-      "name": "❤️91JAV自愈版",
+      "name": "❤️91JAV-1",
       "type": 3,
       "playerType": 2,
       "style": {
@@ -477,6 +477,28 @@
         "ratio": 1.66
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91jav.py"
+    },
+    {
+      "key": "91JAV自愈版2",
+      "name": "❤️91JAV-2",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91jav.py"
+    },
+    {
+      "key": "91JAV自愈版3",
+      "name": "❤️91JAV-3",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/91jav3.py"
     },
     {
       "key": "91JAV最终版",
