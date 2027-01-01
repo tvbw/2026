@@ -27,27 +27,39 @@ except Exception:
             return "fail"
 
 
-DEFAULT_HOST = "https://www.69ck1.com"
-NAV_URLS = [
+# ==================================================================
+# 网址配置
+# ==================================================================
+# 三级直达主页（有效时间长 → 首选并发轮询）
+SEED_HOSTS = [
+    "https://www.hsck01.net",
+    "https://www.69ck1.com",
+    "https://hsck01.net",
+]
+
+# 二级导航发布页（备选 → 并发解析 + 并发探测）
+PUBLISH_URLS = [
+    "https://99dh.site/",
     "https://x99dh.cc",
     "https://x99dh.one",
     "https://x99dh.net",
     "https://x99dh.lat",
 ]
-MIRROR_POOL = [
-    "https://www.hsck01.net",
-    "https://hsck01.net",
-]
-SITE_TITLE_KEY = "黄色仓库"
-SITE_DESC_KEY = "最新麻豆视频"
+
+# 兜底：任选一三级直达主页（此处取 SEED_HOSTS[0]）
+DEFAULT_HOST = SEED_HOSTS[0]
+FALLBACK_HOST = SEED_HOSTS[0]
+
+SITE_TITLE_KEY = "仓库"
+SITE_DESC_KEY = "最新视频"
 HOST_CACHE_KEY = "hsck01_dynamic_site_url_v1"
 HOST_CACHE_TTL = 86400 * 3
 
 UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/120.0.0.0 Safari/537.36"
-BRAND = "蝴蝶影视"
+BRAND = "蝴蝶"
 TG = "🦋 TG群: @tvshare23"
-DIRECTOR = "🦋 蝴蝶影视"
-PLAY_FROM = "蝴蝶专线"
+DIRECTOR = "🦋 影视"
+PLAY_FROM = "专线"
 TG_URL = "https://t.me/tvshare23"
 GATE_COOKIE = "x-index-auth=authed"
 PLAYER_REFERER = "https://player.centercdn.top/"
@@ -94,7 +106,7 @@ REL_ITEM_RE = re.compile(r'<li><a href="/index\.php/vod/detail/id/(\d+)\.html" t
 TYPE_RE = re.compile(r"<dt>类型：</dt><dd>(.*?)</dd>", re.S)
 
 
-def format_remarks(brand="蝴蝶影视", meta=""):
+def format_remarks(brand="蝴蝶", meta=""):
     clean_meta = str(meta or "").strip()
     clean_meta = re.sub(r"[\r\n\t]+", " ", clean_meta).strip()
     if clean_meta:
@@ -153,6 +165,9 @@ class Spider(BaseSpider):
         self._host_lock = threading.Lock()
         self._active_host = ""
         self._custom_host = ""
+        # m3u8 播放地址缓存（解决起播时每次都要 POST 导致的卡顿）
+        self._m3u8_cache = {}
+        self._m3u8_cache_lock = threading.Lock()
 
     def init(self, extend=""):
         ext = extend
@@ -203,6 +218,9 @@ class Spider(BaseSpider):
             return 200, self._decode(e.partial), req.full_url
         return 0, "", req.full_url
 
+    # ============================================================
+    # 网址解析（改造部分）
+    # ============================================================
     def _load_cached_host(self):
         try:
             raw = self.getCache(HOST_CACHE_KEY)
@@ -247,19 +265,88 @@ class Spider(BaseSpider):
             except Exception:
                 pass
 
-    def _check_host_alive(self, base_url):
+    def _probe_one_host(self, base_url, timeout=6):
+        """并发安全的单主机探测：使用独立 opener，不共享 self._opener"""
         clean_base = normalize_origin(base_url)
         if not clean_base:
             return ""
         target = clean_base + "/enter"
-        req = urllib.request.Request(target, headers=self._headers(referer=clean_base + "/enter", host=clean_base))
+        headers = {
+            "User-Agent": UA,
+            "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
+            "Accept-Language": "zh-CN,zh;q=0.9",
+            "Accept-Encoding": "gzip, deflate",
+            "Connection": "close",
+            "Cookie": GATE_COOKIE,
+            "Referer": clean_base + "/enter",
+        }
+        req = urllib.request.Request(target, headers=headers)
         try:
-            status, text, final_url = self._read_once(req, timeout=6)
-            if (status == 0 or (200 <= status < 400)) and "stui-vodlist__thumb" in text:
-                final_origin = normalize_origin(final_url)
-                return final_origin or clean_base
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            opener = urllib.request.build_opener(
+                urllib.request.HTTPSHandler(context=ctx))
+            with opener.open(req, timeout=timeout) as resp:
+                raw = resp.read()
+                if raw[:2] == b"\x1f\x8b":
+                    try:
+                        raw = gzip.decompress(raw)
+                    except Exception:
+                        pass
+                text = raw.decode("utf-8", "ignore")
+                if "stui-vodlist__thumb" in text:
+                    final_url = resp.geturl()
+                    return normalize_origin(final_url) or clean_base
         except Exception:
             pass
+        return ""
+
+    def _check_host_alive(self, base_url):
+        """兼容旧调用：串行探测"""
+        return self._probe_one_host(base_url, timeout=6)
+
+    def _probe_hosts_concurrent(self, hosts, timeout=6):
+        """并发探测多个主机，任一命中即返回"""
+        hosts = [normalize_origin(h) for h in (hosts or []) if h]
+        hosts = [h for h in hosts if h]
+        if not hosts:
+            return ""
+        try:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+        except Exception:
+            for h in hosts:
+                hit = self._probe_one_host(h, timeout=timeout)
+                if hit:
+                    return hit
+            return ""
+        try:
+            ex = ThreadPoolExecutor(max_workers=min(len(hosts), 6))
+        except Exception:
+            for h in hosts:
+                hit = self._probe_one_host(h, timeout=timeout)
+                if hit:
+                    return hit
+            return ""
+        try:
+            futs = {ex.submit(self._probe_one_host, h, timeout): h for h in hosts}
+            try:
+                for f in as_completed(futs, timeout=timeout + 3):
+                    try:
+                        hit = f.result()
+                    except Exception:
+                        continue
+                    if hit:
+                        for x in futs:
+                            x.cancel()
+                        return hit
+            except Exception:
+                pass
+        finally:
+            try:
+                ex.shutdown(wait=False)
+            except Exception:
+                pass
         return ""
 
     def _collect_item_urls(self, item):
@@ -284,7 +371,8 @@ class Spider(BaseSpider):
                 urls.append(origin)
         return urls
 
-    def _fetch_nav_page(self, nav_url):
+    def _fetch_nav_page_isolated(self, nav_url, timeout=6):
+        """并发安全的发布页抓取：独立 opener"""
         headers = {
             "User-Agent": UA,
             "Accept": "text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8",
@@ -294,68 +382,140 @@ class Spider(BaseSpider):
         }
         req = urllib.request.Request(nav_url, headers=headers)
         try:
-            status, text, _ = self._read_once(req, timeout=6)
-            if status == 0 or (200 <= status < 400):
-                return text
+            ctx = ssl.create_default_context()
+            ctx.check_hostname = False
+            ctx.verify_mode = ssl.CERT_NONE
+            opener = urllib.request.build_opener(
+                urllib.request.HTTPSHandler(context=ctx))
+            with opener.open(req, timeout=timeout) as resp:
+                raw = resp.read()
+                if raw[:2] == b"\x1f\x8b":
+                    try:
+                        raw = gzip.decompress(raw)
+                    except Exception:
+                        pass
+                return raw.decode("utf-8", "ignore")
         except Exception:
-            pass
-        return ""
+            return ""
 
-    def _refresh_site_url(self):
-        for nav in NAV_URLS:
-            text = self._fetch_nav_page(nav)
-            if not text:
+    def _parse_publish_page(self, nav_url):
+        """解析单个发布页，提取候选主机列表"""
+        text = self._fetch_nav_page_isolated(nav_url)
+        if not text:
+            return []
+        candidates = []
+        seen = set()
+
+        # 1) base64 JSON 结构（x99dh 系列页面的常见形式）
+        for m in re.finditer(r'["\']([A-Za-z0-9+/=]{100,})["\']', text):
+            b64_str = m.group(1)
+            try:
+                raw_bytes = base64.b64decode(b64_str + "===")
+                decoded = raw_bytes.decode("utf-8", "ignore")
+                if "%5B" in decoded or "%7B" in decoded:
+                    decoded = urllib.parse.unquote(decoded)
+                if "[" not in decoded or (SITE_TITLE_KEY not in decoded
+                                          and "麻豆视频" not in decoded):
+                    continue
+                site_list = json.loads(decoded)
+                if not isinstance(site_list, list):
+                    continue
+                for item in site_list:
+                    if not isinstance(item, dict):
+                        continue
+                    name = str(item.get("name") or item.get("title") or "").strip()
+                    desc = str(item.get("desc") or item.get("description") or "").strip()
+                    if SITE_TITLE_KEY in name or SITE_DESC_KEY in desc:
+                        for cand in self._collect_item_urls(item):
+                            if cand not in seen:
+                                seen.add(cand)
+                                candidates.append(cand)
+            except Exception:
                 continue
 
-            for m in re.finditer(r'["\']([A-Za-z0-9+/=]{100,})["\']', text):
-                b64_str = m.group(1)
-                try:
-                    raw_bytes = base64.b64decode(b64_str + "===")
-                    decoded = raw_bytes.decode("utf-8", "ignore")
-                    if "%5B" in decoded or "%7B" in decoded:
-                        decoded = urllib.parse.unquote(decoded)
-                    if "[" not in decoded or (SITE_TITLE_KEY not in decoded and "麻豆视频" not in decoded):
-                        continue
-                    site_list = json.loads(decoded)
-                    if not isinstance(site_list, list):
-                        continue
-                    for item in site_list:
-                        if not isinstance(item, dict):
-                            continue
-                        name = str(item.get("name") or item.get("title") or "").strip()
-                        desc = str(item.get("desc") or item.get("description") or "").strip()
-                        if SITE_TITLE_KEY in name or SITE_DESC_KEY in desc:
-                            for cand in self._collect_item_urls(item):
-                                alive = self._check_host_alive(cand)
-                                if alive:
-                                    self._save_cached_host(alive)
-                                    return alive
-                except Exception:
-                    continue
+        # 2) href 链接兜底
+        idx = text.find(SITE_TITLE_KEY)
+        if idx != -1:
+            snippet = text[max(0, idx - 120):min(len(text), idx + 600)]
+            for hm in re.finditer(
+                    r'href=["\'](https?://[^"\'/?#]+)[^"\']*["\']', snippet, re.I):
+                cand = normalize_origin(hm.group(1))
+                if cand and "x99dh" not in cand and "99dh" not in cand \
+                        and cand not in seen:
+                    seen.add(cand)
+                    candidates.append(cand)
 
-            idx = text.find(SITE_TITLE_KEY)
-            if idx != -1:
-                snippet = text[max(0, idx - 120):min(len(text), idx + 600)]
-                for hm in re.finditer(r'href=["\'](https?://[^"\'/?#]+)[^"\']*["\']', snippet, re.I):
-                    cand = normalize_origin(hm.group(1))
-                    if cand and "x99dh" not in cand:
-                        alive = self._check_host_alive(cand)
-                        if alive:
-                            self._save_cached_host(alive)
-                            return alive
+        return candidates
 
-        for mirror in MIRROR_POOL:
-            alive = self._check_host_alive(mirror)
+    def _resolve_publish_pages_concurrent(self, publish_urls):
+        """并发解析多个发布页，汇总候选主机"""
+        publish_urls = [u for u in (publish_urls or []) if u]
+        if not publish_urls:
+            return []
+        try:
+            from concurrent.futures import ThreadPoolExecutor, as_completed
+        except Exception:
+            cands, seen = [], set()
+            for u in publish_urls:
+                for c in self._parse_publish_page(u):
+                    if c not in seen:
+                        seen.add(c)
+                        cands.append(c)
+            return cands
+        try:
+            ex = ThreadPoolExecutor(max_workers=min(len(publish_urls), 6))
+        except Exception:
+            cands, seen = [], set()
+            for u in publish_urls:
+                for c in self._parse_publish_page(u):
+                    if c not in seen:
+                        seen.add(c)
+                        cands.append(c)
+            return cands
+
+        cands, seen = [], set()
+        try:
+            futs = {ex.submit(self._parse_publish_page, u): u
+                    for u in publish_urls}
+            try:
+                for f in as_completed(futs, timeout=8):
+                    try:
+                        res = f.result()
+                    except Exception:
+                        continue
+                    for c in res or []:
+                        if c not in seen:
+                            seen.add(c)
+                            cands.append(c)
+            except Exception:
+                pass
+        finally:
+            try:
+                ex.shutdown(wait=False)
+            except Exception:
+                pass
+        return cands
+
+    def _refresh_site_url(self):
+        """三级直达优先 → 发布页跳转备选 → 三级直达兜底"""
+        # 1) 三级直达（首选，并发轮询，命中即用）
+        alive = self._probe_hosts_concurrent(SEED_HOSTS, timeout=6)
+        if alive:
+            self._save_cached_host(alive)
+            return alive
+
+        # 2) 发布页跳转（备选，并发解析 + 并发探测）
+        cands = self._resolve_publish_pages_concurrent(PUBLISH_URLS)
+        if cands:
+            alive = self._probe_hosts_concurrent(cands, timeout=6)
             if alive:
                 self._save_cached_host(alive)
                 return alive
 
-        default_alive = self._check_host_alive(DEFAULT_HOST)
-        if default_alive:
-            self._save_cached_host(default_alive)
-            return default_alive
-
-        return DEFAULT_HOST
+        # 3) 兜底：任选一三级直达主页
+        fb = FALLBACK_HOST or (SEED_HOSTS[0] if SEED_HOSTS else DEFAULT_HOST)
+        self._save_cached_host(fb)
+        return fb
 
     def _get_host(self):
         if self._custom_host:
@@ -382,18 +542,23 @@ class Spider(BaseSpider):
             self._active_host = new_host or DEFAULT_HOST
             return self._active_host
 
+    # ============================================================
+    # 内容抓取（保持原样）
+    # ============================================================
     def _get_path(self, path, timeout=8, attempts=2, referer_path=None):
         host = self._get_host()
         rel = path if path.startswith("/") else ("/" + path)
         url = host + rel
         ref = (host + referer_path) if referer_path else (host + "/enter")
-        text = self._get_raw(url, timeout=timeout, attempts=attempts, referer=ref, host=host)
+        text = self._get_raw(url, timeout=timeout, attempts=attempts,
+                             referer=ref, host=host)
         if not text and not self._custom_host:
             new_host = self._heal_host(host)
             if new_host and new_host != host:
                 url2 = new_host + rel
                 ref2 = (new_host + referer_path) if referer_path else (new_host + "/enter")
-                text = self._get_raw(url2, timeout=timeout, attempts=attempts, referer=ref2, host=new_host)
+                text = self._get_raw(url2, timeout=timeout, attempts=attempts,
+                                     referer=ref2, host=new_host)
         return text
 
     def _get_raw(self, url, timeout=8, attempts=2, referer=None, host=None):
@@ -406,7 +571,8 @@ class Spider(BaseSpider):
                     best = text
                 if status == 200 and len(text) >= 1000 and "</html>" in text:
                     eff = normalize_origin(final_url)
-                    if eff and not self._custom_host and eff != self._active_host and "stui-vodlist__thumb" in text:
+                    if eff and not self._custom_host and eff != self._active_host \
+                            and "stui-vodlist__thumb" in text:
                         self._active_host = eff
                         self._save_cached_host(eff)
                     return text
@@ -419,13 +585,16 @@ class Spider(BaseSpider):
         rel = path if path.startswith("/") else ("/" + path)
         url = host + rel
         ref = (host + referer_path) if referer_path else (host + "/enter")
-        text = self._post_form_raw(url, data, referer=ref, timeout=timeout, attempts=attempts, host=host)
+        text = self._post_form_raw(url, data, referer=ref, timeout=timeout,
+                                   attempts=attempts, host=host)
         if not text and not self._custom_host:
             new_host = self._heal_host(host)
             if new_host and new_host != host:
                 url2 = new_host + rel
                 ref2 = (new_host + referer_path) if referer_path else (new_host + "/enter")
-                text = self._post_form_raw(url2, data, referer=ref2, timeout=timeout, attempts=attempts, host=new_host)
+                text = self._post_form_raw(url2, data, referer=ref2,
+                                           timeout=timeout, attempts=attempts,
+                                           host=new_host)
         return text
 
     def _post_form_raw(self, url, data, referer=None, timeout=8, attempts=2, host=None):
@@ -446,6 +615,9 @@ class Spider(BaseSpider):
                 time.sleep(1)
         return best
 
+    # ============================================================
+    # 解析器（保持原样）
+    # ============================================================
     def _parse_cards(self, text, cat_name=""):
         host = self._get_host()
         items = []
@@ -514,7 +686,8 @@ class Spider(BaseSpider):
         return self._parse_cards(text) if text else []
 
     def homeContent(self, filter):
-        return {"class": [{"type_id": tid, "type_name": name} for tid, name in CLASSES]}
+        return {"class": [{"type_id": tid, "type_name": name}
+                          for tid, name in CLASSES]}
 
     def homeVideoContent(self):
         text = self._get_path("/enter")
@@ -534,7 +707,8 @@ class Spider(BaseSpider):
                 return {"list": [], "page": page, "pagecount": 1,
                         "limit": 20, "total": 0}
             text = self._get_path("/enter")
-            return self._page_result(self._parse_cards(text) if text else [], page)
+            return self._page_result(
+                self._parse_cards(text) if text else [], page)
         if tid in LABEL_KWS:
             items = self._fetch_search(tid, page)
             return self._page_result(items, page)
@@ -556,10 +730,10 @@ class Spider(BaseSpider):
         items = self._fetch_search(key, page)
         return self._page_result(items, page)
 
-    def _resolve_play(self, vid, sid, nid):
-        play_path = "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (vid, sid, nid)
-        ref_path = "/index.php/vod/detail/id/%s.html" % vid
-        text = self._post_form_path(play_path, {"id": vid, "sid": sid, "nid": nid}, referer_path=ref_path)
+    # ============================================================
+    # 播放解析（优化：缓存 + 快速失败）
+    # ============================================================
+    def _extract_m3u8_from_play_text(self, text):
         if not text:
             return ""
         m = IFRAME_RE.search(text)
@@ -585,6 +759,58 @@ class Spider(BaseSpider):
             return mall[0]
         return ""
 
+    def _cache_m3u8(self, ck, url):
+        try:
+            with self._m3u8_cache_lock:
+                self._m3u8_cache[ck] = (url, time.time() + 600)
+                if len(self._m3u8_cache) > 200:
+                    now = time.time()
+                    expired = [k for k, v in self._m3u8_cache.items()
+                               if v[1] <= now]
+                    for k in expired:
+                        self._m3u8_cache.pop(k, None)
+                    while len(self._m3u8_cache) > 200:
+                        oldest = min(self._m3u8_cache.items(),
+                                     key=lambda x: x[1][1])
+                        self._m3u8_cache.pop(oldest[0], None)
+        except Exception:
+            pass
+
+    def _resolve_play(self, vid, sid, nid):
+        # 缓存命中直接返回（解决重复起播的卡顿）
+        ck = "%s_%s_%s" % (vid, sid, nid)
+        now = time.time()
+        with self._m3u8_cache_lock:
+            hit = self._m3u8_cache.get(ck)
+            if hit and hit[1] > now:
+                return hit[0]
+
+        play_path = "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (vid, sid, nid)
+        ref_path = "/index.php/vod/detail/id/%s.html" % vid
+
+        # 快速路径：短超时 + 单次尝试，避免播放端卡 8s
+        host = self._get_host()
+        rel = play_path if play_path.startswith("/") else ("/" + play_path)
+        url = host + rel
+        ref = host + ref_path
+        text = self._post_form_raw(url, {"id": vid, "sid": sid, "nid": nid},
+                                   referer=ref, timeout=6, attempts=1,
+                                   host=host)
+
+        # 快速路径失败 → 走完整路径（带 host 自愈）
+        if not text and not self._custom_host:
+            text = self._post_form_path(
+                play_path, {"id": vid, "sid": sid, "nid": nid},
+                referer_path=ref_path, timeout=6, attempts=1)
+
+        if not text:
+            return ""
+
+        m3u8 = self._extract_m3u8_from_play_text(text)
+        if m3u8:
+            self._cache_m3u8(ck, m3u8)
+        return m3u8
+
     def _structured_content(self, title, category, vid, related_titles, host):
         lines = []
         lines.append("标题：" + (title or ""))
@@ -596,7 +822,7 @@ class Spider(BaseSpider):
             lines.append("相关推荐：" + " / ".join(related_titles[:6]))
         if host:
             lines.append("当前主站：" + host)
-        lines.append("🦋 蝴蝶影视专线直连 | 官方交流群: @tvshare23 | " + TG_URL)
+        lines.append("🦋 蝴蝶专线直连 | 官方交流群: @tvshare23 | " + TG_URL)
         return "\n".join(lines)
 
     def detailContent(self, ids):
@@ -646,7 +872,8 @@ class Spider(BaseSpider):
                 vm = re.search(r"/id/(\d+)", href)
                 if vm and vm.group(1) != vid:
                     continue
-                name = clean_ep_name(re.sub(r"<[^>]*>", "", label or "").strip()) or "正片"
+                name = clean_ep_name(
+                    re.sub(r"<[^>]*>", "", label or "").strip()) or "正片"
                 rel_href = href
                 if rel_href.startswith("http"):
                     m_rel = re.match(r"^https?://[^/]+(/.*)$", rel_href)
@@ -654,7 +881,8 @@ class Spider(BaseSpider):
                         rel_href = m_rel.group(1)
                 routes.append("%s$%s" % (name, rel_href))
         if not routes:
-            routes.append("正片$/index.php/vod/play/id/%s/sid/1/nid/1.html" % vid)
+            routes.append(
+                "正片$/index.php/vod/play/id/%s/sid/1/nid/1.html" % vid)
         ep_meta = "正片" if len(routes) == 1 else "%d集全" % len(routes)
         related = self._parse_related(text, vid)
         for rvid, rtitle in related:
@@ -671,7 +899,8 @@ class Spider(BaseSpider):
             "vod_actor": TG,
             "vod_director": DIRECTOR,
             "vod_play_from": PLAY_FROM,
-            "vod_content": self._structured_content(title, category, vid, [t for _, t in related], host),
+            "vod_content": self._structured_content(
+                title, category, vid, [t for _, t in related], host),
             "vod_remarks": format_remarks(BRAND, ep_meta),
             "vod_year": "",
             "vod_play_url": "#".join(routes),
@@ -680,14 +909,16 @@ class Spider(BaseSpider):
 
     def playerContent(self, flag, id, vipFlags):
         if not id:
-            return {"parse": 0, "playUrl": "", "url": "", "header": {"User-Agent": UA, "Referer": PLAYER_REFERER}}
+            return {"parse": 0, "playUrl": "", "url": "",
+                    "header": {"User-Agent": UA, "Referer": PLAYER_REFERER}}
         play_headers = {"User-Agent": UA, "Referer": PLAYER_REFERER,
                         "Origin": PLAYER_ORIGIN}
         id = urllib.parse.unquote(str(id))
         if "@@@" in id:
             id = id.split("@@@", 1)[0]
         if id.startswith("http") and ".m3u8" in id.lower():
-            return {"parse": 0, "playUrl": "", "url": id, "header": play_headers}
+            return {"parse": 0, "playUrl": "", "url": id,
+                    "header": play_headers}
         vid = ""
         sid = "1"
         nid = "1"
@@ -704,19 +935,23 @@ class Spider(BaseSpider):
             vid, _ = extract_vid(id)
         if vid:
             host = self._get_host()
-            play_url = host + "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (vid, sid, nid)
+            play_url = host + "/index.php/vod/play/id/%s/sid/%s/nid/%s.html" % (
+                vid, sid, nid)
             m3u8 = self._resolve_play(vid, sid, nid)
             if m3u8:
                 return {"parse": 0, "playUrl": "", "url": m3u8,
                         "header": play_headers}
-            return {"parse": 0, "playUrl": "", "url": play_url, "header": play_headers}
-        return {"parse": 0, "playUrl": "", "url": id, "header": play_headers}
+            return {"parse": 0, "playUrl": "", "url": play_url,
+                    "header": play_headers}
+        return {"parse": 0, "playUrl": "", "url": id,
+                "header": play_headers}
 
     def isVideoFormat(self, url):
         if not url:
             return False
         low = url.lower()
-        for ext in (".m3u8", ".mp4", ".m4a", ".mp3", ".flac", ".aac", ".wav", ".ogg"):
+        for ext in (".m3u8", ".mp4", ".m4a", ".mp3", ".flac", ".aac",
+                    ".wav", ".ogg"):
             if ext in low:
                 return True
         return False
