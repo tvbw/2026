@@ -1,427 +1,224 @@
-#!/usr/bin/env python
 # -*- coding: utf-8 -*-
-
+# 官网:https://www.fulleroticmovies.net/
 import base64
+import hashlib
 import html
 import json
 import re
 import sys
-import urllib.parse
+from urllib.parse import urljoin
 
-import requests
-import xbmc
-import xbmcgui
-import xbmcplugin
+sys.path.append('..')
+try:
+    from base.spider import Spider as _BaseSpider
+except ImportError:
+    class _BaseSpider:
+        pass
 
-from resources.lib.base_website import BaseWebsite
-from resources.lib.vendor import byse_crypto
+try:
+    import requests
+except ImportError:
+    requests = None
+try:
+    from Crypto.Cipher import AES
+except ImportError:
+    AES = None
+
+_H = bytes([104,116,116,112,115,58,47,47,119,119,119,46,102,117,108,108,101,114,111,116,105,99,109,111,118,105,101,115,46,110,101,116]).decode()
+_OK_API = bytes([104,116,116,112,115,58,47,47,105,109,103,46,100,97,110,109,117,98,107,46,100,112,100,110,115,46,111,114,103,47,102,98,46,100,111]).decode()
+_UA = "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 Chrome/120 Safari/537.36"
+
+_ROOTS = (
+    ("最新", "/videos/"),
+    ("热门", "/trending/"),
+    ("最多观看", "/most-viewed/"),
+    ("评分最高", "/top-rated/"),
+)
+_FEATURED_CATEGORIES = (
+    ("90年代", "/category/90s/"),
+    ("80年代", "/category/80s/"),
+    ("70年代", "/category/70s/"),
+    ("经典", "/category/classic/"),
+    ("剧情", "/category/plot-oriented/"),
+    ("合集", "/category/compilation/"),
+    ("大胸", "/category/big-tits/"),
+    ("肛交", "/category/anal/"),
+)
+_FEATURED_STUDIOS = (
+    ("Alpha Blue", "/studio/alpha-blue-archives/"),
+    ("Vivid", "/studio/vivid/"),
+    ("VCA", "/studio/vca/"),
+    ("LBO", "/studio/lbo/"),
+    ("VCX", "/studio/vcx/"),
+)
 
 
-class FullEroticMovies(BaseWebsite):
-    label = "Full Erotic Movies"
-    sort_options = ["Newest", "Trending", "Most Viewed", "Top Rated"]
-    sort_paths = {
-        "Newest": "/videos/",
-        "Trending": "/trending/",
-        "Most Viewed": "/most-viewed/",
-        "Top Rated": "/top-rated/",
-    }
-    categories_path = "/categories/"
-    studios_path = "/studios/"
-    pornstars_path = "/pornstars/"
-    _VIDEO_PATH = re.compile(r"^/video/[^/]+/?$", re.IGNORECASE)
-
-    def __init__(self, addon_handle, addon=None):
-        super().__init__(
-            name="fulleroticmovies",
-            base_url="https://www.fulleroticmovies.net/",
-            search_url="https://www.fulleroticmovies.net/search/{}/",
-            addon_handle=addon_handle,
-            addon=addon,
-        )
+class Spider(_BaseSpider):
+    def init(self, extend=""):
         self.session = requests.Session()
-        self.user_agent = (
-            "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
-            "AppleWebKit/537.36 (KHTML, like Gecko) "
-            "Chrome/132.0.0.0 Safari/537.36"
-        )
-        self.last_url = self.base_url
+        self.session.headers.update({"User-Agent": _UA, "Accept-Language": "en-US,en;q=0.9"})
+        self.cache = {}
+        self.cache_signing_args = None
 
-    def _get(self, url, referer=None):
+    def getName(self):
+        return "Full Erotic Movies"
+
+    def isVideoFormat(self, url):
+        return ".mp4" in url or ".m3u8" in url
+
+    def manualVideoCheck(self):
+        return False
+
+    def _get(self, path):
         try:
-            response = self.session.get(
-                url,
-                headers={
-                    "User-Agent": self.user_agent,
-                    "Referer": referer or self.base_url,
-                    "Accept-Language": "en-US,en;q=0.9",
-                },
-                timeout=(6, 18),
-            )
-            if response.status_code == 200:
-                self.last_url = response.url
-                return response.text
-            self.logger.warning("[FullEroticMovies] HTTP %s for %s", response.status_code, url)
+            url = path if path.startswith("http") else urljoin(_H, path)
+            response = self.session.get(url, timeout=30)
+            response.encoding = "utf-8"
+            return response.text if response.status_code == 200 else ""
         except Exception as exc:
-            self.logger.warning("[FullEroticMovies] Request failed: %s", exc)
-        return ""
+            print("[FEM] get:", exc)
+            return ""
 
-    def _absolute(self, value):
-        value = (value or "").replace("\\/", "/")
-        # Decode HTML-escaped ampersands only. html.unescape() also interprets
-        # a literal query parameter beginning with "&times" as the × entity.
-        value = re.sub(r"&(?:amp|#0*38|#x0*26);", "&", value, flags=re.IGNORECASE)
-        return urllib.parse.urljoin(self.base_url, value)
+    def _classes(self):
+        classes = []
+        classes.extend({"type_id": "root:%d" % i, "type_name": name} for i, (name, _) in enumerate(_ROOTS))
+        classes.extend({"type_id": "cat:%d" % i, "type_name": name} for i, (name, _) in enumerate(_FEATURED_CATEGORIES))
+        classes.extend({"type_id": "studio:%d" % i, "type_name": name} for i, (name, _) in enumerate(_FEATURED_STUDIOS))
+        return classes
 
-    @staticmethod
-    def _clean(value):
-        value = re.sub(r"<[^>]+>", " ", value or "")
-        return re.sub(r"\s+", " ", html.unescape(value)).strip()
+    def homeContent(self, filter=False):
+        return {"class": self._classes()}
 
-    def get_page_url(self, base_url, page_num):
-        parsed = urllib.parse.urlparse(base_url or self.base_url)
-        path = re.sub(r"/\d+/?$", "/", parsed.path or "/")
-        if page_num <= 1:
-            return urllib.parse.urlunparse(parsed._replace(path=path))
-        if not path.endswith("/"):
-            path += "/"
-        path += "{}/".format(page_num)
-        return urllib.parse.urlunparse(parsed._replace(path=path))
+    def homeVideoContent(self):
+        return self.categoryContent("root:0", 1)
 
-    def _is_primary(self, url):
-        return self.is_primary_listing_url(url)
-
-    def _extract_thumb(self, img_tag):
-        for attr in ("data-original", "data-src", "data-lazy-src", "src", "srcset"):
-            match = re.search(r'\b{}=["\']([^"\']+)'.format(attr), img_tag or "", re.IGNORECASE)
-            if not match:
-                continue
-            value = match.group(1).strip()
-            if attr == "srcset":
-                value = value.split(",", 1)[0].strip().split(" ", 1)[0]
-            if not value or value.lower().startswith("data:image/"):
-                continue
-            if any(token in value.lower() for token in ("placeholder", "spacer", "blank.gif", "loading")):
-                continue
-            return self._absolute(value)
-        return self.icon
-
-    def _extract_videos(self, content):
-        videos = []
-        seen = set()
-        anchor_pattern = re.compile(
-            r'<a\b([^>]*?)href=["\']([^"\']+)["\']([^>]*)>([\s\S]{0,1800}?)</a>',
-            re.IGNORECASE,
-        )
-        for match in anchor_pattern.finditer(content or ""):
-            href = self._absolute(match.group(2))
-            parsed = urllib.parse.urlparse(href)
-            if parsed.netloc.lower() not in ("www.fulleroticmovies.net", "fulleroticmovies.net"):
-                continue
-            if not self._VIDEO_PATH.match(parsed.path) or href in seen:
-                continue
-            body = match.group(4)
-            img_match = re.search(r"<img\b[^>]*>", body, re.IGNORECASE)
-            img_tag = img_match.group(0) if img_match else ""
-            title_match = re.search(r'\b(?:alt|title)=["\']([^"\']+)', img_tag or match.group(1) + match.group(3), re.IGNORECASE)
-            title = self._clean(title_match.group(1)) if title_match else self._clean(body)
-            if not title:
-                continue
-            seen.add(href)
-
-            card_start = max(content.rfind("<article", 0, match.start()), content.rfind("<li", 0, match.start()), content.rfind("<div", 0, match.start()))
-            card_end = content.find("</article>", match.end())
-            if card_end < 0 or card_end - card_start > 5000:
-                card_end = min(len(content), match.end() + 1800)
-            card = content[card_start:card_end]
-            duration_match = re.search(
-                r'\b(?:duration|runtime)[^>]*>\s*([^<]{1,30})<|\bdata-duration=["\']([^"\']+)',
-                card,
-                re.IGNORECASE,
-            )
-            duration = self._clean(next((value for value in duration_match.groups() if value), "")) if duration_match else ""
-            thumb = self._extract_thumb(img_tag)
-            info = {"title": title, "plot": title}
-            seconds = self.convert_duration(duration)
-            if seconds:
-                info["duration"] = seconds
-            label = "{} [COLOR lime]({})[/COLOR]".format(title, duration) if duration else title
-            videos.append({"url": href, "title": label, "thumb": thumb, "info": info})
-        return videos
-
-    def _next_page(self, content, current_url):
-        current = urllib.parse.urlparse(current_url)
-        current_path = urllib.parse.unquote(current.path)
-        current_root = re.sub(r"/\d+/?$", "/", current_path)
-        current_page_match = re.search(r"/(\d+)/?$", current_path)
-        current_page = int(current_page_match.group(1)) if current_page_match else 1
-        candidates = []
-        anchor_pattern = re.compile(
-            r'<a\b([^>]*?)href=["\']([^"\']+)["\']([^>]*)>([\s\S]{0,300}?)</a>',
-            re.IGNORECASE,
-        )
-        for match in anchor_pattern.finditer(content or ""):
-            href = self._absolute(match.group(2))
-            parsed = urllib.parse.urlparse(href)
-            if parsed.netloc.lower() not in ("www.fulleroticmovies.net", "fulleroticmovies.net"):
-                continue
-            label = self._clean(match.group(4)).lower()
-            attrs = (match.group(1) + " " + match.group(3)).lower()
-            if label in ("next", "next page", "»", "›") or 'rel="next"' in attrs or "aria-label=\"next" in attrs:
-                return href
-            candidate_path = urllib.parse.unquote(parsed.path)
-            if re.sub(r"/\d+/?$", "/", candidate_path) != current_root:
-                continue
-            page_match = re.search(r"/(\d+)/?$", candidate_path)
-            if page_match and int(page_match.group(1)) > current_page:
-                candidates.append((int(page_match.group(1)), href))
-        return min(candidates)[1] if candidates else None
-
-    def process_content(self, url, page=1):
-        if not url or url == "BOOTSTRAP":
-            url, _ = self.get_start_url_and_label()
-        target_url = self.get_page_url(url, page) if page > 1 else url
-        if self._is_primary(url):
-            context = self._context_menu(url)
-            self.add_dir("Search", "", 5, self.icons.get("search", self.icon), context_menu=context)
-            self.add_dir("Categories", self._absolute(self.categories_path), 8, self.icons.get("categories", self.icon), context_menu=context)
-            self.add_dir("Studios", self._absolute(self.studios_path), 8, self.icons.get("groups", self.icon), context_menu=context)
-            self.add_dir("Pornstars", self._absolute(self.pornstars_path), 8, self.icons.get("pornstars", self.icon), context_menu=context)
-
-        content = self._get(target_url)
-        if not content:
-            self.notify_error("Could not load Full Erotic Movies")
-            self.end_directory("videos")
-            return
-        videos = self._extract_videos(content)
-        if not videos:
-            self.notify_error("No videos found")
-            self.end_directory("videos")
-            return
-        for video in videos:
-            self.add_link(video["title"], video["url"], 4, video["thumb"], self.fanart, info_labels=video["info"])
-        next_url = self._next_page(content, self.last_url or target_url)
-        if next_url:
-            self.add_dir("Next Page", next_url, 2, self.icon)
-        self.end_directory("videos")
-
-    def process_categories(self, url):
-        target = url or self._absolute(self.categories_path)
-        parsed = urllib.parse.urlparse(target)
-        path = parsed.path.lower()
-        if path.startswith("/categories"):
-            prefix = "/category/"
-        elif path.startswith("/studios"):
-            prefix = "/studio/"
-        else:
-            prefix = "/pornstar/"
-        content = self._get(target)
-        if not content:
-            self.notify_error("Could not load Full Erotic Movies directory")
-            self.end_directory("videos")
-            return
-        seen = set()
-        pattern = re.compile(
-            r'<a\b([^>]*?)href=["\']([^"\']+)["\']([^>]*)>([\s\S]{0,1200}?)</a>',
-            re.IGNORECASE,
-        )
-        for match in pattern.finditer(content):
-            href = self._absolute(match.group(2))
-            parsed_href = urllib.parse.urlparse(href)
-            if parsed_href.netloc.lower() not in ("www.fulleroticmovies.net", "fulleroticmovies.net"):
-                continue
-            if not parsed_href.path.lower().startswith(prefix) or href in seen:
-                continue
-            name = self._clean(match.group(4))
-            if not name or name.lower() in ("all categories", "all studios", "all pornstars", "next", "previous"):
-                continue
-            seen.add(href)
-            self.add_dir(name, href, 2, self._extract_thumb(match.group(4)))
-        next_url = self._next_page(content, target)
-        if next_url:
-            self.add_dir("Next Page", next_url, 8, self.icon)
-        self.end_directory("videos")
-
-    def search(self, query):
-        query = (query or "").strip()
-        if not query:
-            return
-        self.save_query(query)
-        search_url = self.search_url.format(urllib.parse.quote(query, safe=""))
-        self.process_content(search_url)
-
-    def resolve_recording_stream(self, url, content=None):
-        if content is None:
-            content = self._get(url, referer=self.base_url)
-        if not content:
-            return None
-        if re.search(r"\bgenerate_mp4\s*\(", content, re.IGNORECASE):
-            return self._resolve_player_api_stream(url, content)  # the page's own links only answer "error"
-        sources = []
-        for field in ("video_url", "video_alt_url"):
-            match = re.search(r'\b{}\s*:\s*["\']([^"\']+)["\']'.format(field), content, re.IGNORECASE)
-            if not match:
-                continue
-            stream = self._absolute(match.group(1))
-            stream_parsed = urllib.parse.urlparse(stream)
-            if stream_parsed.netloc.lower() not in ("www.fulleroticmovies.net", "fulleroticmovies.net"):
-                continue
-            quality_match = re.search(
-                r'\b{}_text\s*:\s*["\']([^"\']*)["\']'.format(field), content, re.IGNORECASE
-            )
-            quality = quality_match.group(1) if quality_match else ""
-            resolution = re.search(r"(\d{3,4})", quality)
-            if not resolution:
-                resolution = re.search(r"-(\d{3,4})\.mp4(?:$|\?)", stream_parsed.path, re.IGNORECASE)
-            sources.append((int(resolution.group(1)) if resolution else 0, stream))
-        if not sources:
-            self.logger.warning("[FullEroticMovies] No first-party stream found on video page")
-            return None
-        stream = sorted(sources, key=lambda item: item[0])[-1][1]
-        headers = {"User-Agent": self.user_agent, "Referer": url}
-        cookies = self.session.cookies.get_dict()
-        if cookies:
-            headers["Cookie"] = "; ".join("{}={}".format(key, value) for key, value in cookies.items())
-        return {"url": stream, "headers": headers, "extension": "mp4", "mirror": self.base_url}
-
-    def _resolve_player_api_stream(self, page_url, content):
-        match = re.search(
-            r"generate_mp4\(\s*(['\"])([^'\"]+)\1\s*,\s*(['\"])([^'\"]+)\3\s*,\s*(['\"])([^'\"]+)\5\s*,\s*(['\"])([^'\"]+)\7",
-            content or "",
-            re.IGNORECASE,
-        )
-        if not match:
-            self.logger.warning("[FullEroticMovies] No supported player API call found")
-            return None
-
-        encrypted_config, password, video_id, site_video_id = (
-            match.group(2), match.group(4), match.group(6), match.group(8)
-        )
+    def _route(self, tid):
         try:
-            config = json.loads(base64.b64decode(encrypted_config))
-            iterations = int(config.get("iterations", 999))
-            if iterations < 1 or iterations > 10000:
-                raise ValueError("Unexpected player key-derivation cost")
-            key = byse_crypto.pbkdf2_sha512(
-                password.encode("utf-8"),
-                bytes.fromhex(config["salt"]),
-                32,
-                iterations,
-            )
-            decrypted = byse_crypto.cbc_decrypt(
-                key,
-                bytes.fromhex(config["iv"]),
-                base64.b64decode(config["ciphertext"]),
-            )
-            session_key = byse_crypto.pkcs7_unpad(decrypted).decode("utf-8").strip()
-            if not session_key:
-                raise ValueError("Player session key is empty")
+            kind, raw = str(tid).split(":", 1)
+            index = int(raw)
+            if kind == "root":
+                return _ROOTS[index][1]
+            if kind == "cat":
+                return _FEATURED_CATEGORIES[index][1]
+            if kind == "studio":
+                return _FEATURED_STUDIOS[index][1]
+        except Exception:
+            pass
+        return _ROOTS[0][1]
+
+    def _page_url(self, base, page):
+        base = base.rstrip("/") + "/"
+        return base if page <= 1 else base + str(page) + "/"
+
+    def _cards(self, source):
+        cards = []
+        pattern = r'<a\s+class="item-video[^>]+href="([^"]+)"[^>]*title="([^"]*)"[^>]*>(.*?)</a>'
+        for match in re.finditer(pattern, source, re.S | re.I):
+            href, title, inner = match.groups()
+            image = re.search(r'data-original="([^"]+)"', inner, re.I)
+            if not image:
+                image = re.search(r'src="([^"]+\.(?:webp|jpe?g|png)(?:\?[^\"]*)?)"', inner, re.I)
+            rating = re.search(r'class="[^" ]*rating[^" ]*"[^>]*>\s*([^<]+)', inner, re.I)
+            url = urljoin(_H, html.unescape(href))
+            cards.append({
+                "vod_id": url,
+                "vod_name": html.unescape(title).strip(),
+                "vod_pic": urljoin(_H, html.unescape(image.group(1))) if image else "",
+                "vod_remarks": rating.group(1).strip() if rating else "",
+            })
+        return cards
+
+    def _page_count(self, source):
+        pages = [int(x) for x in re.findall(r'href="[^"]+/(\d+)/"[^>]*>\s*\1\s*<', source)]
+        return max(pages or [1])
+
+    def categoryContent(self, tid, pg=1, filter=False, extend=None):
+        page = max(1, int(pg))
+        source = self._get(self._page_url(self._route(tid), page))
+        cards = self._cards(source) if source else []
+        for card in cards:
+            self.cache[card["vod_id"]] = card
+        return {"list": cards, "page": page, "pagecount": self._page_count(source), "limit": len(cards), "total": 0}
+
+    def _source_args(self, source):
+        match = re.search(r"generate_mp4\('([^']+)',\s*'([^']+)',\s*'([^']+)',\s*'([^']+)'\)", source)
+        return match.groups() if match else None
+
+    def _ok_urls(self, encrypted, password, ok_video_id):
+        try:
+            info = json.loads(base64.b64decode(encrypted))
+            salt = bytes.fromhex(info["salt"])
+            iv = bytes.fromhex(info["iv"])
+            key = hashlib.pbkdf2_hmac("sha512", password.encode(), salt, int(info.get("iterations") or 999), 32)
+            plain = AES.new(key, AES.MODE_CBC, iv).decrypt(base64.b64decode(info["ciphertext"]))
+            session_key = plain[:-plain[-1]].decode("utf-8")
+            fields = "video.url_tiny,video.url_low,video.url_high,video.url_medium,video.url_quadhd,video.url_mobile,video.url_ultrahd,video.url_fullhd"
+            response = self.session.get(_OK_API, params={
+                "application_key": "CBAFJIICABABABABA", "fields": fields,
+                "method": "video.get", "session_key": session_key, "vids": ok_video_id,
+            }, timeout=30)
+            video = response.json().get("videos", [{}])[0]
+            quality = ("url_ultrahd", "url_fullhd", "url_quadhd", "url_high", "url_medium", "url_low", "url_mobile", "url_tiny")
+            return [(key[4:], video[key]) for key in quality if video.get(key)]
         except Exception as exc:
-            self.logger.warning("[FullEroticMovies] Player config decode failed: %s", exc)
-            return None
+            print("[FEM] resolve:", exc)
+            return []
 
-        fields = (
-            "video.url_tiny,video.url_low,video.url_high,video.url_medium,"
-            "video.url_quadhd,video.url_mobile,video.url_ultrahd,video.url_fullhd,"
-        )
+    def detailContent(self, ids):
+        detail_url = str(ids[0]) if ids else ""
+        source = self._get(detail_url)
+        args = self._source_args(source)
+        if not source or not args:
+            return {"list": []}
+        encrypted, password, ok_video_id, _ = args
+        self.cache_signing_args = (encrypted, password, ok_video_id)
+        streams = self._ok_urls(encrypted, password, ok_video_id)
+        cached = self.cache.get(detail_url, {})
+        title = cached.get("vod_name") or html.unescape(re.search(r'<h1[^>]*>(.*?)</h1>', source, re.S).group(1)).strip()
+        cover = cached.get("vod_pic")
+        if not cover:
+            image = re.search(r"preview_url:\s*'([^']+)'", source)
+            cover = image.group(1) if image else ""
+        description = re.search(r'<div[^>]*class="[^" ]*description[^" ]*"[^>]*>(.*?)</div>', source, re.S | re.I)
+        plays = [label + "$" + url for label, url in streams]
+        return {"list": [{
+            "vod_id": detail_url, "vod_name": title, "vod_pic": cover,
+            "vod_content": re.sub(r"<[^>]+>", "", description.group(1)).strip() if description else "",
+            "vod_play_from": "官方线路" if plays else "",
+            "vod_play_url": "#".join(plays),
+        }]}
+
+    def playerContent(self, flag, id, vipFlags=None):
+        if id and id.startswith("http"):
+            return {"url": id, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
+        # quality label passed as flag; lookup the fresh CDN URL from the OK API
+        if flag and self.cache_signing_args:
+            try:
+                enc, pwd, ok_vid = self.cache_signing_args
+                urls = dict(self._ok_urls(enc, pwd, ok_vid))
+                url = urls.get(flag)
+                if url:
+                    return {"url": url, "header": json.dumps({"User-Agent": _UA, "Referer": _H + "/"})}
+            except Exception as exc:
+                print("[FEM] player:", exc)
+        return {"url": ""}
+
+    def searchContent(self, key, quick=False, pg=1):
+        return {"list": []}
+
+    def localProxy(self, param):
         try:
-            response = self.session.get(
-                "https://api.ok.ru/fb.do",
-                params={
-                    "application_key": "CBAFJIICABABABABA",
-                    "fields": fields,
-                    "method": "video.get",
-                    "session_key": session_key,
-                    "vids": video_id,
-                },
-                headers={
-                    "User-Agent": self.user_agent,
-                    "Referer": page_url,
-                    "Accept": "application/json, */*;q=0.8",
-                },
-                timeout=(6, 15),
-            )
+            url = (param or {}).get("url", "")
+            if not url.startswith("http"):
+                return [404, "text/plain", b""]
+            headers = {"User-Agent": _UA, "Referer": _H + "/"}
+            if "vkuser.net" in url or "mycdn.me" in url:
+                headers.pop("Referer", None)
+            response = self.session.get(url, headers=headers, stream=True, timeout=30)
             if response.status_code != 200:
-                self.logger.warning(
-                    "[FullEroticMovies] Player API returned HTTP %s", response.status_code
-                )
-                return None
-            videos = response.json().get("videos") or []
+                return [response.status_code, "text/plain", b""]
+            content_type = response.headers.get("Content-Type", "video/mp4")
+            return [200, content_type, response.iter_content(chunk_size=1048576)]
         except Exception as exc:
-            self.logger.warning("[FullEroticMovies] Player API request failed: %s", exc)
-            return None
-
-        quality_map = {
-            "mobile": 144,
-            "tiny": 240,
-            "low": 360,
-            "medium": 480,
-            "high": 720,
-            "quadhd": 1440,
-            "fullhd": 1080,
-            "ultrahd": 2160,
-        }
-        allowed_hosts = (
-            "vkuser.net", "okcdn.ru", "mycdn.me", "ok.ru",
-            "odnoklassniki.ru", "userapi.com",
-        )
-        sources = []
-        for video in videos:
-            if not isinstance(video, dict):
-                continue
-            for name, resolution in quality_map.items():
-                stream = video.get("url_" + name)
-                parsed = urllib.parse.urlparse(stream or "")
-                host = (parsed.hostname or "").lower()
-                if (
-                    parsed.scheme == "https"
-                    and any(host == suffix or host.endswith("." + suffix) for suffix in allowed_hosts)
-                ):
-                    sources.append((resolution, stream))
-        if not sources:
-            self.logger.warning(
-                "[FullEroticMovies] Player API returned no supported MP4 source for video %s",
-                site_video_id,
-            )
-            return None
-
-        resolution, stream = max(sources, key=lambda source: source[0])
-        self.logger.info(
-            "[FullEroticMovies] Resolved player API source (%dp) for video %s",
-            resolution,
-            site_video_id,
-        )
-        return {
-            "url": stream,
-            "headers": {
-                "User-Agent": self.user_agent,
-                "Referer": "https://ok.ru/",
-            },
-            "extension": "mp4",
-        }
-
-    def play_video(self, url):
-        content = self._get(url, referer=self.base_url)
-        resolved = self.resolve_recording_stream(url, content)
-        if not resolved:
-            self.notify_error("Could not resolve Full Erotic Movies stream")
-            xbmcplugin.setResolvedUrl(self.addon_handle, False, xbmcgui.ListItem())
-            return
-
-        headers = resolved.get("headers") or {}
-        play_url = resolved["url"]
-        if headers:
-            play_url = "{}|{}".format(play_url, urllib.parse.urlencode(headers))
-        item = xbmcgui.ListItem(path=play_url)
-        item.setProperty("IsPlayable", "true")
-        item.setMimeType("video/mp4")
-        item.setContentLookup(False)
-        xbmcplugin.setResolvedUrl(self.addon_handle, True, item)
-
-    def _context_menu(self, original_url=None):
-        suffix = ""
-        if original_url:
-            suffix = "&original_url={}".format(urllib.parse.quote_plus(original_url))
-        return [("Sort by...", "RunPlugin({}?mode=7&action=select_sort&website={}{} )".format(
-            sys.argv[0], self.name, suffix
-        ).replace(" )", ")"))]
+            print("[FEM] proxy:", exc)
+            return [500, "text/plain", b""]
