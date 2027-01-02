@@ -3,6 +3,28 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
+      "key": "🍁香蕉101-test",
+      "name": "🍁香蕉101-test",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jie20091116/cat/342e485104866a1205e18f466fbca64a4d407103/TVBOX/PY/PYhudie/jiugequ.py#L20"
+    },
+    {
+      "key": "🍁香蕉102-test",
+      "name": "🍁香蕉102-test",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zc1230/tvbox-py/a9c541eb0c7e5a4ec19492a5a3dc618d79104f33/sources/18%2B/[%E7%91%9F%E5%BD%B1]618%E5%A4%A7%E6%89%AB%E8%8D%A1.py#L28"
+    },
+    {
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
