@@ -3,15 +3,49 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁香蕉app",
-      "name": "🍁香蕉app",
+
+      "key": "🍁馒头聚合tv3",
+      "name": "🍁馒头聚合tv3",
       "type": 3,
       "playerType": 2,
       "style": {
         "type": "rect",
         "ratio": 1.66
       },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/cluntop/tvbox/e79df376758a3296f01ee3e7554db35d73fd7cd4/py/%E9%A6%99%E8%95%89APP.py#L4"
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/馒头聚合tv3.py"
+    },
+    {
+      "key": "🍁馒头聚合tv4",
+      "name": "🍁馒头聚合tv4",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/馒头聚合tv4.py"
+    },
+    {
+      "key": "🍁AV星球",
+      "name": "🍁AV星球",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/AV星球.py"
+    },
+    {
+      "key": "🍁萝莉聚集",
+      "name": "🍁萝莉聚集",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/萝莉聚集.py"
     },
     {
       "key": "🍁4K网盘聚合1",
