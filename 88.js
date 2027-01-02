@@ -3,28 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁香蕉101-test",
-      "name": "🍁香蕉101-test",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/jie20091116/cat/342e485104866a1205e18f466fbca64a4d407103/TVBOX/PY/PYhudie/jiugequ.py#L20"
-    },
-    {
-      "key": "🍁香蕉102-test",
-      "name": "🍁香蕉102-test",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/zc1230/tvbox-py/a9c541eb0c7e5a4ec19492a5a3dc618d79104f33/sources/18%2B/[%E7%91%9F%E5%BD%B1]618%E5%A4%A7%E6%89%AB%E8%8D%A1.py#L28"
-    },
-    {
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
@@ -132,7 +110,6 @@
       "quickSearch": 1
     },
     {
-
       "key": "🍁hochu",
       "name": "🍁Hochu-TV【🔞】",
       "type": 3,
@@ -210,22 +187,6 @@
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/Hanime1(%E7%BB%88%E6%9E%81%E8%87%AA%E6%84%88%2B%E5%85%A8%E5%8A%9F%E8%83%BD%E7%89%88).py"
     },
     {
-      "key": "香蕉1区",
-      "name": "5❤️香蕉1区【🔞】",
-      "type": 3,
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj101.py",
-      "playerType": 2,
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 0,
-      "changeable": 0,
-      "style": {
-        "type": "rect",
-        "ratio": 1.6
-      }
-    },
-    {
       "key": "香蕉4区test",
       "name": "🔞️香蕉4区test【🔞】",
       "type": 3,
@@ -251,6 +212,21 @@
       },
       "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
       "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj05.py",
+      "searchable": 1,
+      "quickSearch": 1,
+      "filterable": 1
+    },
+    {
+      "key": "香蕉6区",
+      "name": "🔞️香蕉6区【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj106.py",
+      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj106.py",
       "searchable": 1,
       "quickSearch": 1,
       "filterable": 1
@@ -847,21 +823,7 @@
       "filterable": 1
     },
     {
-      "key": "香蕉6区",
-      "name": "🔞️香蕉6区【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj106.py",
-      "ext": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj106.py",
-      "searchable": 1,
-      "quickSearch": 1,
-      "filterable": 1
-    },
-    {
+
       "key": "暗网天堂",
       "name": "❤️暗网天堂【🔞】",
       "type": 3,
