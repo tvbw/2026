@@ -51,6 +51,7 @@ class Config:
     # 内容域名每天变，这里只作为"最快路径"存在，全部失效时自动落到 PUBLISH_URLS
     SEED_HOSTS = [
         "http://444.adcck.cc/",
+        "http://77ck.net/",
         "https://333.2zck.cc/",
     ]
 
@@ -59,6 +60,7 @@ class Config:
     # 内容二级域名每天变，由解析器运行时动态提取，不要写死
     PUBLISH_URLS = [
         "https://88ck.tv/",
+        "https://hsck.net/",
         "https://99ck.tv/",
         "https://hsck7.tv/",
         "https://hsck8.tv/",
