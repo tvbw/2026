@@ -3,17 +3,6 @@
   "wallpaper": "https://imgs.catvod.com",
   "sites": [
     {
-      "key": "🍁萝莉聚集",
-      "name": "🍁萝莉聚集",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/萝莉聚集.py"
-    },
-    {
       "key": "🍁4K网盘聚合1",
       "name": "🍁4K网盘聚合1",
       "type": 3,
@@ -121,39 +110,7 @@
       "quickSearch": 1
     },
     {
-      "key": "🍁hochu",
-      "name": "🍁Hochu-TV【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
-    },
-    {
-      "key": "🍁oxaxtv",
-      "name": "🍁Oxax-TV【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
-    },
-    {
-      "key": "🍁xj9合一",
-      "name": "🍁xj9合一【🔞】",
-      "type": 3,
-      "playerType": 2,
-      "style": {
-        "type": "rect",
-        "ratio": 1.66
-      },
-      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9h1.py"
-    },
-    {
+
       "key": "🍁香蕉test1",
       "name": "🍁香蕉test1【🔞】",
       "type": 3,
@@ -369,6 +326,17 @@
         "type": "rect",
         "ratio": 1.6
       }
+    },
+    {
+      "key": "🍁hochu",
+      "name": "🍁Hochu-TV【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/ruzb.py"
     },
     {
       "key": "连播18AV",
@@ -692,7 +660,29 @@
       "quickSearch": 1
     },
     {
+      "key": "🍁xj9合一",
+      "name": "🍁xj9合一【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/xj9h1.py"
+    },
+    {
 
+      "key": "🍁oxaxtv",
+      "name": "🍁Oxax-TV【🔞】",
+      "type": 3,
+      "playerType": 2,
+      "style": {
+        "type": "rect",
+        "ratio": 1.66
+      },
+      "api": "https://hk.gh-proxy.org/https://raw.githubusercontent.com/tvbw/2026/main/oxaxtv.py"
+    },
+    {
 
       "key": "ss采集聚合",
       "name": "5❤️ss采集聚合｜🔞",
