@@ -50,11 +50,8 @@ class Config:
     # 三级直达：已知 https 镜像，并行探测，最先命中就用
     # 内容域名每天变，这里只作为"最快路径"存在，全部失效时自动落到 PUBLISH_URLS
     SEED_HOSTS = [
-        "https://333.9976hsck.cc",
-        "https://444.9976hsck.cc",
-        "https://9976hsck.cc",
-        "https://333.9977hsck.cc",
-        "https://www.hsck.pw",
+        "http://444.adcck.cc/",
+        "https://333.2zck.cc/",
     ]
 
     # 二级发布页：多个静态发布页，并发解析，谁先出候选谁先用
